@@ -15,7 +15,7 @@ const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 
 const PAR_DEFAUT = ['accueil', 'menu', 'onglet-traces', 'onglet-explorer', 'parametres', 'bienvenue', 'meteo', 'meteo-vent', 'carte-fond', 'carte-relief', 'randonnee', 'parapente', 'ski-rando', 'traces-sortie', 'jeux', 'jeux-drapeaux', 'ciel', 'point', 'parcours-aide', 'lune-visite', 'horizon-question'];
-const THEMES = ['cyberpunk', 'clair', 'sombre'];
+const THEMES = process.env.THEMES?.split(',') ?? ['cyberpunk', 'clair', 'sombre'];
 const DOSSIER = 'accessibilite';
 const TOUCHER_MIN = 44;
 const TOUCHER_GRAVE = 32;
@@ -75,7 +75,12 @@ const relever = (page, { toucher }) => page.evaluate(({ toucher, min, grave }) =
     const c = [r, g, b].map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
     return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
   };
-  const couleur = (texte) => { const m = texte.match(/[\d.]+/g)?.map(Number) ?? [0, 0, 0, 0]; return { rgb: m.slice(0, 3), a: m[3] ?? 1 }; };
+  // rgb(…) en 0–255, color(srgb …) de color-mix en 0–1
+  const couleur = (texte) => {
+    const m = texte.match(/[\d.]+/g)?.map(Number) ?? [0, 0, 0, 0];
+    const echelle = texte.startsWith('color(') ? 255 : 1;
+    return { rgb: m.slice(0, 3).map((v) => v * echelle), a: m[3] ?? 1 };
+  };
   const melange = (avant, fond) => avant.rgb.map((v, i) => v * avant.a + fond[i] * (1 - avant.a));
   const fondDe = (el) => {
     const couches = [];
