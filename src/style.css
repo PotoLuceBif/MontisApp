@@ -5158,6 +5158,8 @@ body.panorama-ciel #outil-rapide-panneau-ciel.frise-seule .menu-vue > :not(.ciel
 .params-accueil strong { font-size: 18px; letter-spacing: .02em; }
 .params-accueil small { color: var(--texte-2); font-size: 12.5px; line-height: 1.4; }
 .params-accueil .params-accueil-version { font-size: 11px; opacity: .8; }
+/* Thème clair : pâlie, la version passait sous le contraste minimal (3,5 pour 4,5) */
+:root[data-theme='clair'] .params-accueil .params-accueil-version { opacity: 1; }
 #menu-tiroir .params-groupe {
   margin: 0 0 12px; padding: 14px; border: 1px solid var(--bord); border-radius: 16px; background: var(--surface-2);
 }
