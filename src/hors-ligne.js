@@ -120,9 +120,13 @@ export function initHorsLigne(map) {
     ecouteursInstallation.forEach((ecouteur) => ecouteur());
   });
 
-  // Hors ligne, chaque tuile absente déclencherait une erreur : elles sont attendues
+  // Hors ligne, chaque tuile absente déclencherait une erreur : elles sont attendues. En ligne, une tuile
+  // qui n'arrive pas (liaison qui traîne, service en panne) n'est qu'un avertissement : la carte s'en remet
   map.on('error', (event) => {
-    if (!estHorsLigne()) console.error(event.error ?? event);
+    if (estHorsLigne()) return;
+    const erreur = event.error ?? event;
+    if (erreur?.name === 'AJAXError' || /Failed to fetch|NetworkError|Load failed/.test(erreur?.message ?? '')) console.warn('Tuile non reçue :', erreur?.message ?? erreur);
+    else console.error(erreur);
   });
 
   if ('serviceWorker' in navigator) {
