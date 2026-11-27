@@ -5566,3 +5566,18 @@ body.panorama-ciel .outil-rapide-titre .outil-rapide-vignette { width: 24px; hei
 /* Position déjà autorisée : « Là où je suis » devient le choix principal, en premier */
 .demande-lieu.position-ici .demande-lieu-position { order: -1; border-color: var(--accent) !important; background: var(--accent) !important; color: var(--accent-texte) !important; }
 .demande-lieu.position-ici .demande-lieu-carte { border-color: var(--bord) !important; background: var(--surface-2) !important; color: var(--texte) !important; }
+
+/* Accessibilité (lot B.4) : au doigt, les petits boutons gardent leur dessin mais leur zone d'appui
+   approche 44 px ; les boutons côte à côte ne s'agrandissent qu'en hauteur, pour ne pas se chevaucher */
+@media (pointer: coarse) {
+  :is(.outil-rapide-fermer, .outil-rapide-reduire, .bf-retour, .bf-reduire, .bf-fermer, .rech-loupe, .rech-effacer,
+    .params-retour, .params-bienvenue, .pastille, #bascule-mode button, .couche-pastille-retirer) { position: relative; }
+  :is(.outil-rapide-fermer, .outil-rapide-reduire, .bf-retour, .bf-reduire, .bf-fermer, .rech-loupe, .rech-effacer,
+    .params-retour)::after { content: ''; position: absolute; inset: -4px; }
+  :is(.pastille)::after { content: ''; position: absolute; inset: -6px; }
+  :is(#bascule-mode button, .couche-pastille-retirer)::after { content: ''; position: absolute; inset: -4px 0; }
+  .params-bienvenue::after { content: ''; position: absolute; inset: -14px -4px; }
+  :is(.fiche-fermer, .ombres-maintenant, .ciel-lieu-bouton) { position: relative; }
+  .fiche-fermer::after { content: ''; position: absolute; inset: -8px; }
+  :is(.ombres-maintenant, .ciel-lieu-bouton)::after { content: ''; position: absolute; inset: -7px 0; }
+}

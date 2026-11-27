@@ -43,7 +43,7 @@ const relever = (page, { toucher }) => page.evaluate(({ toucher, min, grave }) =
   const vus = new Set();
   for (const el of commandes) {
     if (!el.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue;
-    if (el.closest('.maplibregl-ctrl-attrib, .maplibregl-canvas-container')) continue;
+    if (el.closest('.maplibregl-ctrl-attrib, .maplibregl-canvas-container, [aria-hidden="true"]')) continue;
     const r = el.getBoundingClientRect();
     if (r.width === 0 || r.height === 0 || r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth) continue;
     const nom = decrire(el);
@@ -81,14 +81,17 @@ const relever = (page, { toucher }) => page.evaluate(({ toucher, min, grave }) =
     const couches = [];
     for (let n = el; n && n !== document.documentElement; n = n.parentElement) {
       const s = getComputedStyle(n);
-      if (s.backgroundImage !== 'none' && !couches.length) return null; // dégradé ou image : on ne sait pas
       const c = couleur(s.backgroundColor);
+      // Image ou dégradé sans couleur de fond opaque dessous : le vrai fond est inconnu
+      if (s.backgroundImage !== 'none' && c.a < 0.8) return null;
       if (c.a > 0) couches.push(c);
-      if (c.a >= 0.95) break;
+      // Panneau presque opaque (verre dépoli sur la carte) : sa couleur suffit
+      if (c.a >= 0.8) break;
       if (n.id === 'map') return null;
     }
-    if (!couches.length || couches[couches.length - 1].a < 0.95) return null;
-    return couches.reduceRight((fond, c) => melange(c, fond), [0, 0, 0]);
+    if (!couches.length || couches[couches.length - 1].a < 0.8) return null;
+    const base = couches[couches.length - 1].rgb;
+    return couches.slice(0, -1).reduceRight((fond, c) => melange(c, fond), base);
   };
   const parcours = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   const dejaVus = new Set();
