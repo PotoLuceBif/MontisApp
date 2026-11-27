@@ -10,6 +10,7 @@ import { COULEURS_PENTE, SEUILS_PENTE, zonesVersTexte } from './pente-calcul.js'
 import { creerPastilleCouche } from './couches-actives.js';
 import { etat } from './options-carte.js';
 import { messageErreur } from './requete.js';
+import { auRetourDuReseau } from './hors-ligne.js';
 import { lire, ecrire } from './reglages.js';
 import { langue, surPreferences } from './preferences.js';
 import { poser, t } from './i18n.js';
@@ -223,6 +224,13 @@ export function creerAvalanchesIci(map, { ouvrirMenu = () => {} } = {}) {
     detailRendu = null;
     bulletinCourant = null; // les textes suivent la langue
     if (actif) void actualiser();
+  });
+  // Niveau et bulletin restés « pas de réseau » : relus dès le retour du réseau
+  auRetourDuReseau(() => {
+    if (!actif) return;
+    dernier = null;
+    detailRendu = null;
+    void actualiser();
   });
 
   return {

@@ -362,8 +362,8 @@
   "traces.stat-duree-totale": "Durée totale",
   "traces.stat-pauses": "Pauses",
   "traces.pauses-detail": {
-    "un": "{n} · {duree}",
-    "autre": "{n} · {duree}"
+    "un": "{n} pause · {duree}",
+    "autre": "{n} pauses · {duree}"
   },
   "traces.stat-vitesse-moyenne": "Vitesse moyenne",
   "traces.stat-vitesse-max": "Vitesse max",
@@ -1107,7 +1107,7 @@
   "vent.echec-carte": "Le chargement du vent a échoué.",
   "vent.aucun-charge": "Aucun vent n’est chargé sur cette zone.",
   "vent.depasse": "La carte dépasse la zone chargée : les flèches s’arrêtent à son bord.",
-  "vent.plus-pres": "Vous êtes plus près : un vent plus détaillé est disponible.",
+  "vent.plus-pres": "Tu es plus près : un vent plus détaillé est disponible.",
   "vent.points-inattendus": "Le service météo a renvoyé un nombre de points inattendu.",
   "vent.horaires-incompletes": "Le service météo a renvoyé des prévisions horaires incomplètes.",
   "vent.modele-hauteur": "Vent modélisé à {hauteur} au-dessus du sol",

@@ -9,7 +9,7 @@ import { Marker } from 'maplibre-gl';
 import { interroger } from './overpass.js';
 import { codeCardinal } from './vent-calcul.js';
 import { creerIconeMeteo, descriptionMeteo } from './meteo-icone.js';
-import { dateHorsLigne, estHorsLigne, texteDonneesDu } from './hors-ligne.js';
+import { auRetourDuReseau, dateHorsLigne, estHorsLigne, texteDonneesDu } from './hors-ligne.js';
 import { decalageAppareil, heureDuLieu, jourLocal, journeeSoleil, nomDecalage, positionSoleil } from './soleil.js';
 import { formatAltitude, formatLongueur, formatPente, formatTemp, formatVent } from './unites.js';
 import { t } from './i18n.js';
@@ -172,6 +172,15 @@ export function creerFichePoint({ map, lng, lat, maj, fermer = () => {}, cible =
   if (etat.meteo === 'chargement') chargerMeteo();
   if (etat.eau === 'chargement') chargerEau();
   if (etat.geologie === 'chargement') chargerGeologie();
+  // Fiche ouverte pendant une coupure : météo, eau et géologie se complètent au retour du réseau
+  const oublierReseau = auRetourDuReseau(() => {
+    for (const [cle, charger] of [['meteo', chargerMeteo], ['eau', chargerEau], ['geologie', chargerGeologie]]) {
+      if (etat[cle] !== 'hors-ligne' && etat[cle] !== 'erreur') continue;
+      poser(cle, 'chargement');
+      charger();
+    }
+  });
+  controleur.signal.addEventListener('abort', oublierReseau);
 
   async function chargerGeologie() {
     const requete = signalAvecDelai();

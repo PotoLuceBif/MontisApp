@@ -362,8 +362,8 @@
   "traces.stat-duree-totale": "Total time",
   "traces.stat-pauses": "Breaks",
   "traces.pauses-detail": {
-    "un": "{n} · {duree}",
-    "autre": "{n} · {duree}"
+    "un": "{n} stop · {duree}",
+    "autre": "{n} stops · {duree}"
   },
   "traces.stat-vitesse-moyenne": "Average speed",
   "traces.stat-vitesse-max": "Top speed",

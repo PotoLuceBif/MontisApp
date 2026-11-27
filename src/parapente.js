@@ -5,7 +5,7 @@ import { creerCoucheBalises } from './balises-couche.js';
 import { creerFicheTerrain } from './terrain-fiche.js';
 import { lireTerrains, terrainsEnGeoJSON } from './terrains-calcul.js';
 import { IMAGE_AUTORISATION, IMAGE_GROUPE, chargerImagesTerrains, fournirImageTerrain, nomAnneau, orienterAnneaux, poserImagesTerrains } from './terrains-images.js';
-import { dateLisible, estHorsLigne } from './hors-ligne.js';
+import { auRetourDuReseau, dateLisible, estHorsLigne } from './hors-ligne.js';
 import { heureCourte, surLangue, t } from './i18n.js';
 
 const INTERVALLE_ACTUALISATION = 5 * 60 * 1000;
@@ -374,6 +374,7 @@ export function initParapente(map, { onEtat = () => {}, onDonnees = () => {}, pe
     if (actif && !document.hidden && Date.now() - derniereActualisation > INTERVALLE_ACTUALISATION) actualiser();
   }
 
+  let oublierReseau = null;
   function demarrer() {
     if (actif) return;
     actif = true;
@@ -382,6 +383,10 @@ export function initParapente(map, { onEtat = () => {}, onDonnees = () => {}, pe
       if (!document.hidden) actualiser();
     }, INTERVALLE_ACTUALISATION);
     document.addEventListener('visibilitychange', surVisibilite);
+    // Après une coupure, balises et terrains reviennent tout de suite, pas 5 min plus tard
+    oublierReseau = auRetourDuReseau(() => {
+      if (actif) relancer();
+    });
   }
 
   function arreter() {
@@ -389,6 +394,8 @@ export function initParapente(map, { onEtat = () => {}, onDonnees = () => {}, pe
     if (minuteur !== null) clearInterval(minuteur);
     minuteur = null;
     document.removeEventListener('visibilitychange', surVisibilite);
+    oublierReseau?.();
+    oublierReseau = null;
     controleur?.abort();
     controleur = null;
     actualisation = null;

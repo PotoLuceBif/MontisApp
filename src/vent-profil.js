@@ -6,7 +6,7 @@ import { VARIABLES_PROFIL, profilJour } from './profil-calcul.js';
 import { VENT_TRES_FORT, cadranVent, couleurInterface, iconeVent, libellesPaliersVent, paletteInterface } from './vent-cadran.js';
 import { DECALAGE_PIN, creerPinSeul } from './pins.js';
 import { formatAltitude, formatPluie, formatVent, imperial, libelleVent, nombre, valeurAltitude, valeurVent } from './unites.js';
-import { dateHorsLigne, estHorsLigne } from './hors-ligne.js';
+import { auRetourDuReseau, dateHorsLigne, estHorsLigne } from './hors-ligne.js';
 import { erreurHttp, messageErreur, requete } from './requete.js';
 import { nomJour, poser, t, ta, ti, tt } from './i18n.js';
 import { lire, ecrire } from './reglages.js';
@@ -267,6 +267,11 @@ export function creerProfilVertical(map, { onHeure = () => {}, onCharge = () => 
     colonneLue = zone.dataset.heure;
     dessiner();
     onHeure(colonneLue);
+  });
+
+  // Profil en échec pendant une coupure : relu dès le retour du réseau
+  auRetourDuReseau(() => {
+    if (visible && erreur && !controleur) void charger();
   });
 
   return {

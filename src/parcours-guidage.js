@@ -9,7 +9,7 @@ import { calculerTroncon, longueurLigne } from './parcours-routage.js';
 import { formaterDuree } from './rando-profil.js';
 import { estHorsLigne } from './hors-ligne.js';
 import { formatAltitude, formatDistance } from './unites.js';
-import { formatDate, heureCourte, poser, t, ti } from './i18n.js';
+import { formatDate, heureCourte, poser, surLangue, t, ti } from './i18n.js';
 import { demanderChoix } from './dialogue.js';
 import { formatDureeReelle } from './traces-commun.js';
 import { ECART_HORS_TRACE, capBoussole, capDeplacement, deniveles, heureArrivee, lisserAngle, prochainsReperes, reperesSurTrace, restant, situerSurTrace, tempsRestants } from './guidage-calcul.js';
@@ -478,6 +478,11 @@ export function creerGuidage(map, { id, panneau, bloc, profil, pratique, analyse
     }
   }
   map.on('dragstart', quandOnBouge);
+
+  // Distances, temps et heure d'arrivée s'écrivent dans la nouvelle langue sans attendre la prochaine position
+  surLangue(() => {
+    if (actif) rendre();
+  });
 
   const interface_ = {
     get actif() {
