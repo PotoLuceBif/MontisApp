@@ -9,6 +9,7 @@
 // Exige Playwright et Chromium, déjà installés dans les sessions cloud.
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { pathToFileURL } from 'node:url';
 import { createServer } from 'vite';
 import { archiveSimulee, previsionsSimulees } from './meteo-simulee.mjs';
 import { gpxRando, gpxSki, igcVol, tcxVelo } from './sorties-demo.mjs';
@@ -1307,7 +1308,11 @@ async function main() {
   console.log(`\nCaptures et rapport dans ${DOSSIER}/`);
 }
 
-main().catch((erreur) => {
-  console.error(erreur);
-  process.exit(1);
-});
+// Importé par scripts/parcours.mjs pour ses écrans : ne se lance que appelé directement
+export { ECRANS, FORMATS, changerLangue, textesVisibles, RESSEMBLE_AU_FRANCAIS, BULLETIN_SIMULE };
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch((erreur) => {
+    console.error(erreur);
+    process.exit(1);
+  });
+}

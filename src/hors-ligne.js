@@ -51,27 +51,6 @@ export function surInstallationChangee(ecouteur) {
   ecouteursInstallation.add(ecouteur);
 }
 
-// Les tuiles en échec pendant la coupure ne sont jamais redemandées : la carte restait grise
-// par endroits jusqu'au prochain déplacement. Seules les sources affichées sont relues.
-function redemanderTuiles(map) {
-  const style = map.getStyle();
-  if (!style) return;
-  const affichees = new Set(style.layers
-    .filter((couche) => couche.source && couche.layout?.visibility !== 'none')
-    .map((couche) => couche.source));
-  if (style.terrain?.source) affichees.add(style.terrain.source);
-  for (const id of affichees) {
-    const source = style.sources[id];
-    // Tuiles du réseau, directes ou par un protocole de Montis qui le lit ; pas celles calculées (pentes, ombres…)
-    if (!source?.tiles?.some((adresse) => /^(https?|montis-(fond|geol|globe)):/.test(adresse))) continue;
-    try {
-      map.refreshTiles(id);
-    } catch (erreur) {
-      console.warn('Tuiles non redemandées :', id, erreur);
-    }
-  }
-}
-
 export function initHorsLigne(map) {
   const pastille = document.createElement('div');
   pastille.className = 'hl-pastille';
@@ -96,7 +75,6 @@ export function initHorsLigne(map) {
     etaitHorsLigne = horsLigne;
     if (!horsLigne) dateDonnees = null;
     basculerFondHorsLigne(map, horsLigne);
-    if (!horsLigne) redemanderTuiles(map);
     window.dispatchEvent(new CustomEvent('reseau-change', { detail: horsLigne }));
   }
 
