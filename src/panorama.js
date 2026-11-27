@@ -9,6 +9,7 @@ import { surPreferences } from './preferences.js';
 import { lire, ecrire } from './reglages.js';
 import { formatAltitude, formatDistance } from './unites.js';
 import { messageErreur } from './requete.js';
+import { auRetourDuReseau } from './hors-ligne.js';
 import { capBoussole, lisserAngle } from './guidage-calcul.js';
 import { altitudeRelief } from './relief-donnees.js';
 import { chargerSommets, chargerRelief, DISTANCE_MAX } from './panorama-donnees.js';
@@ -276,6 +277,7 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
   let observateur = null; // { lng, lat, sol, altitude, source: 'point' | 'gps' | 'centre' }
   let depart = null; // choisirDepart, avec les lieux possibles
   let chargement = null; // AbortController du chargement en cours (un changement de lieu l'interrompt)
+  let echec = null; // lieu dont le chargement a échoué (relancé au retour du réseau)
   let sommets = []; // visibles, avec cap, distance, angle (avec et sans courbure)
   let cretes = []; // lignes de crête visibles : [{ points: [{ cap, d, h }], horizon, trace }]
   let relief = null;
@@ -311,9 +313,15 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
   const majLieu = () => {
     const texte = lieuTexte.querySelector('span');
     lieuTexte.disabled = !depart?.autre;
+    // Relief du lieu pas encore lu (ou échoué) : le lieu est choisi, seule son altitude manque
+    if (!observateur && echec) return poser(texte, CLES_LIEU[echec], { altitude: '—' });
     if (!observateur) return poser(texte, 'panorama.position');
     poser(texte, CLES_LIEU[observateur.source], { altitude: formatAltitude(observateur.sol) });
   };
+  // Ouvert pendant une coupure : relief et sommets se chargent dès le retour du réseau
+  const arretReseau = auRetourDuReseau(() => {
+    if (ouvert && depart && echec) charger(echec);
+  });
   const arretLangue = surPreferences(() => {
     majLieu();
     majRegle();
@@ -887,6 +895,7 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
     chargement = controle;
     const { signal } = controle;
     const lieu = depart.lieux[source];
+    echec = null;
     sommets = [];
     cretes = [];
     calqueCretes.replaceChildren();
@@ -904,7 +913,10 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
     } catch (err) {
       if (signal.aborted) return;
       console.warn('Relief indisponible :', err);
-      afficherEtat(ciel ? 'panorama.erreur-relief' : 'panorama.erreur', { message: messageErreur(err) });
+      echec = source;
+      observateur = null;
+      majLieu();
+      afficherEtat('panorama.erreur-relief', { message: messageErreur(err) });
       return;
     }
     if (signal.aborted) return;
@@ -942,6 +954,7 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
     } catch (err) {
       if (err?.name === 'AbortError' || signal.aborted) return;
       console.warn(ciel ? 'Relief indisponible :' : 'Sommets indisponibles :', err);
+      echec = source;
       afficherEtat(ciel ? 'panorama.erreur-relief' : 'panorama.erreur', { message: messageErreur(err) });
     }
   }
@@ -1050,6 +1063,7 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
     cancelAnimationFrame(image);
     cancelAnimationFrame(attenteStyle);
     arretLangue?.();
+    arretReseau();
     desabonnerCiel?.();
     window.removeEventListener(evenementOrientation, surOrientation);
     window.removeEventListener('keydown', surTouche);

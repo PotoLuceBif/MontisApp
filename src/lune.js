@@ -172,7 +172,11 @@ export function creerLune(map, partage, reglage) {
   }
 
   map.on('rotate', () => { if (actif) majCadran(); });
-  surLangue(maj);
+  // Les dates des phases sont gardées avec le cycle : on les réécrit dans la nouvelle langue
+  surLangue(() => {
+    cycle = null;
+    maj();
+  });
 
   return {
     id: 'lune',
