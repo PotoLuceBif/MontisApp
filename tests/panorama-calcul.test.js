@@ -3,7 +3,7 @@ import {
   passageAstre,
   angleApparent, choisirEtiquettes, cretesCap, dedoublonner, directionCamera, directionVers, ecartCap, estVisible,
   pointA, pointCardinal, projeter, relierCretes, champHorizontal, choisirDepart, positionUtilisable,
-  refraction, hauteurApparente, trajetAstre, profilHorizon, leverCoucherReels,
+  refraction, hauteurApparente, trajetAstre, profilHorizon, leverCoucherReels, pasRayon, poidsZones,
 } from '../src/panorama-calcul.js';
 
 const chamonix = { lng: 6.8694, lat: 45.9237, altitude: 1035 };
@@ -135,6 +135,46 @@ describe('lignes de crête', () => {
     expect(lignes).toHaveLength(1);
     expect(lignes[0].horizon).toBe(true);
     expect(lignes[0].points.map((p) => p.d)).toEqual([8000, 60000, 8000]);
+  });
+});
+
+describe('relief lu sans marches', () => {
+  it('ne fait jamais un pas plus large qu’un pixel du relief', () => {
+    expect(pasRayon(60000)).toBe(500);
+    expect(pasRayon(60000, 212)).toBe(212);
+    expect(pasRayon(1000, 26)).toBe(25); // jamais sous 25 m
+  });
+
+  it('passe en fondu d’une précision à la suivante près de la limite', () => {
+    const rayons = [6000, 25000, 100000];
+    expect(poidsZones(3000, rayons)).toEqual([{ zone: 0, poids: 1 }]);
+    expect(poidsZones(4800, rayons)).toEqual([{ zone: 0, poids: 1 }]);
+    const milieu = poidsZones(5400, rayons);
+    expect(milieu.map((p) => p.zone)).toEqual([0, 1]);
+    expect(milieu[0].poids).toBeCloseTo(0.5);
+    expect(milieu[1].poids).toBeCloseTo(0.5);
+    expect(poidsZones(6000, rayons)[0]).toEqual({ zone: 0, poids: 0 });
+    expect(poidsZones(6001, rayons)).toEqual([{ zone: 1, poids: 1 }]);
+    expect(poidsZones(99000, rayons)).toEqual([{ zone: 2, poids: 1 }]); // dernière zone : pas de fondu
+    expect(poidsZones(150000, rayons)).toEqual([{ zone: 2, poids: 1 }]);
+  });
+
+  it('ne laisse pas une bosse dans l’imprécision du relief cacher la chaîne au loin', () => {
+    // Le cas du Brévent : 3 m au-dessus des yeux à 50 m (3,4°), la chaîne à 15 km un peu plus bas en angle
+    const depuis = { lng: 6.8381, lat: 45.9375, altitude: 2414 };
+    const relief = (lng, lat, d) => (d <= 60 ? 2417 : d < 14000 ? 1500 : d < 15500 ? 3300 : 1500);
+    const horizon = cretesCap(depuis, 66, relief, { distanceMax: 20000 }).find((c) => c.horizon);
+    expect(horizon.d).toBeGreaterThan(14000);
+    expect(horizon.h).toBe(3300);
+  });
+
+  it('attrape une crête lointaine étroite dans tous les caps voisins', () => {
+    const depuis = { lng: 7, lat: 46, altitude: 1000 };
+    // Une arête de 250 m de large à 60 km, 3 000 m ; relief lu en pixels de 212 m à cette distance
+    const arete = (lng, lat, d) => (Math.abs(d - 60000) < 125 ? 3000 : 1000);
+    arete.pixel = () => 212;
+    const hauteurs = [0, 0.5, 1, 1.5, 2].map((cap) => cretesCap(depuis, cap, arete).find((c) => c.horizon).h);
+    expect(hauteurs.every((h) => h === 3000)).toBe(true);
   });
 });
 

@@ -33,6 +33,19 @@ Une série à la fois : chacune lance son serveur de développement, une modific
 - Zones de toucher : au doigt (`pointer: coarse`), les petits boutons gardent leur dessin mais leur zone d'appui s'élargit (croix et réductions des panneaux, retour, loupe, 2D/3D, ✕ des pastilles, couleurs d'accent, retour et « Revoir la présentation » des Paramètres, croix de la fiche, « Maintenant », lieu de Soleil et Lune).
 - Mouvement réduit : la règle générale existait ; les animations en boucle s'arrêtent maintenant aussi.
 
+## Horizon (29 novembre 2026, demande du propriétaire : « la ligne de relief fait des marches »)
+
+Reproduit au Brévent : à certains caps, la ligne d'horizon plongeait jusqu'au premier plan puis remontait. Causes, toutes corrigées :
+- **Fausse bosse au premier plan** : le relief lu à 50 m était 3 m au-dessus des yeux, soit 3,4°, plus haut en angle que la chaîne du Mont-Blanc à 15 km. Le calcul la prenait pour l'horizon dans les seuls caps où elle existait. Ces 3 m sont dans l'imprécision des tuiles : le relief qui cache est maintenant abaissé de 10 m (`IMPRECISION_RELIEF`), négligeable au loin (0,04° à 15 km). Des sommets cachés à tort réapparaissent (Pointe Whymper, Dôme de Rochefort…).
+- **Ligne dessinée depuis la caméra 3D**, 20 m au-dessus des yeux : une crête proche tombait loin sous l'horizon. Les crêtes se dessinent depuis les vrais yeux.
+- **Hauteur des yeux qui bougeait pendant le calcul** : la 3D relevait `observateur.altitude` pendant que les crêtes se calculaient cap par cap. La caméra a maintenant sa propre hauteur (`camera`) ; celle des calculs ne bouge plus.
+- **Yeux sous le relief lissé** : l'altitude du point était lue au zoom 13, le relief autour au zoom 12, plus lissé, qui pouvait passer au-dessus des yeux au fond d'une vallée. Les yeux sont posés au-dessus des deux.
+- **Changement brusque de précision** à 6 et 25 km (zooms 12, 10, 9) : fondu sur les derniers 20 % de chaque zone (`poidsZones`).
+- **Pas d'échantillonnage plus large qu'un pixel du relief au loin** (830 m à 100 km pour des pixels de 210 m) : le haut d'une crête lointaine était tantôt attrapé, tantôt sauté. Le pas ne dépasse plus un pixel (`pasRayon`).
+- Vue au sol : la position d'un astre après la fin de sa trajectoire rendait le premier point au lieu du dernier (`astreA`).
+
+Vérifié sur 720 caps depuis le Brévent, Chamonix, l'Aiguille du Midi, Argentière, le Semnoz, Annecy et la Vallée Blanche : plus aucun saut d'horizon de plus de 1,5° entre deux caps voisins (sauf un vrai bord d'épaulement au Brévent), environ 1,3 s de calcul par lieu sur ordinateur.
+
 ## Écartés (faux positifs)
 
 Noms propres et textes des services officiels (bulletins, FFVL) restés en français ; changement de langue pendant une boîte de dialogue ou une partie de jeu (impossible : Paramètres n'est pas atteignable) ; « Calcul… » de l'eau sur réseau lent (jusqu'à 40 s, quatre serveurs Overpass, puis message et Réessayer) ; Horizon sur réseau lent (plus de 40 s de chargement, normal à 4 s par requête).

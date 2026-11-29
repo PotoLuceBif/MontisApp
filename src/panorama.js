@@ -274,7 +274,11 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
   poserAttribut($('.pano-fiche-fermer'), 'aria-label', 'panorama.fermer-fiche');
 
   // ---------- État ----------
-  let observateur = null; // { lng, lat, sol, altitude, source: 'point' | 'gps' | 'centre' }
+  // { lng, lat, sol, altitude, camera, source: 'point' | 'gps' | 'centre' }. `altitude` (yeux, pour tous les calculs)
+  // ne bouge plus une fois posée ; `camera` (yeux de la vue 3D) suit le relief affiché. Avant, la 3D relevait
+  // `altitude` pendant que les crêtes se calculaient, cap par cap : la ligne faisait des marches entre les caps
+  // calculés avant et après
+  let observateur = null;
   let depart = null; // choisirDepart, avec les lieux possibles
   let chargement = null; // AbortController du chargement en cours (un changement de lieu l'interrompt)
   let echec = null; // lieu dont le chargement a échoué (relancé au retour du réseau)
@@ -330,7 +334,7 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
   }, ['langue', 'unites', '*']);
 
   // Hauteur d'où l'on regarde : les yeux, un peu plus haut en 3D (SURELEVATION_3D)
-  const yeuxVue = () => observateur.altitude + (mode === '3d' ? SURELEVATION_3D : 0);
+  const yeuxVue = () => (mode === '3d' ? observateur.camera + SURELEVATION_3D : observateur.altitude);
 
   // ---------- Regard ----------
   function regard() {
@@ -533,7 +537,9 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
       let ouvert = false;
       for (const p of ligne.points) {
         const q = Math.abs(ecartCap(p.cap, vue.cap)) <= demi
-          ? projeter(p.cap, angleApparent(p.h - yeuxVue(), p.d, { courbure }), vue)
+          // Depuis les vrais yeux, ceux du calcul : en 3D, la caméra est 20 m plus haut (SURELEVATION_3D) et une crête
+          // proche, vue de là, tombait loin sous l'horizon (la ligne plongeait jusqu'au premier plan)
+          ? projeter(p.cap, angleApparent(p.h - observateur.altitude, p.d, { courbure }), vue)
           : null;
         if (!q) {
           ouvert = false;
@@ -561,9 +567,9 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
       if (++imagesDessinees % 5 === 0) {
         const sol = map.queryTerrainElevation([observateur.lng, observateur.lat]);
         const yeux = Math.max(observateur.sol, Number.isFinite(sol) ? sol : -Infinity) + HAUTEUR_YEUX;
-        const ecart = yeux - observateur.altitude;
+        const ecart = yeux - observateur.camera;
         if (Math.abs(ecart) > 0.2) {
-          observateur.altitude += Math.abs(ecart) < 1 ? ecart : ecart * 0.3;
+          observateur.camera += Math.abs(ecart) < 1 ? ecart : ecart * 0.3;
           derniereCamera = '';
         }
       }
@@ -767,8 +773,11 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
 
   // Position d'un astre à l'instant t, d'après sa trajectoire (points toutes les 5 min)
   function astreA(trajet, t) {
+    if (!trajet.length) return null;
     const i = trajet.findIndex((p) => p.t >= t);
-    if (i <= 0) return trajet[Math.max(0, i)];
+    // Avant le début : le premier point ; après la fin : le dernier (il rendait le premier)
+    if (i === 0) return trajet[0];
+    if (i < 0) return trajet[trajet.length - 1];
     const a = trajet[i - 1];
     const b = trajet[i];
     const f = (t - a.t) / (b.t - a.t);
@@ -920,7 +929,7 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
       return;
     }
     if (signal.aborted) return;
-    observateur = { lng: lieu.lng, lat: lieu.lat, sol: altitude, altitude: altitude + HAUTEUR_YEUX, source };
+    observateur = { lng: lieu.lng, lat: lieu.lat, sol: altitude, altitude: altitude + HAUTEUR_YEUX, camera: altitude + HAUTEUR_YEUX, source };
     derniereCamera = '';
     majLieu();
     // Voile tant que le relief proche n'est pas chargé : avant, les bords des tuiles se voient comme des murs gris
@@ -936,6 +945,14 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
       ]);
       if (signal.aborted) return;
       relief = lecteurRelief;
+      // Les yeux au-dessus du relief même qu'on va lire autour (plus lissé que celui du point, au zoom 13) : au fond
+      // d'une vallée, ce relief lissé passait au-dessus des yeux à quelques dizaines de mètres, faux mur qui cachait
+      // l'horizon dans certains caps et pas dans les voisins
+      const solLu = relief(observateur.lng, observateur.lat, 0);
+      if (Number.isFinite(solLu) && solLu > observateur.sol) {
+        observateur.altitude = solLu + HAUTEUR_YEUX;
+        observateur.camera = Math.max(observateur.camera, observateur.altitude);
+      }
       await calculerSommets(donnees.sommets, signal);
       if (signal.aborted) return;
       const finCretes = calculerCretes(signal);

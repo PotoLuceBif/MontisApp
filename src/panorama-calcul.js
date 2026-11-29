@@ -41,16 +41,39 @@ export function angleApparent(denivele, distance, { courbure = true, refraction 
   return Math.atan2(denivele - chute, distance) / RAD;
 }
 
-// Pas d'échantillonnage du relief le long d'un rayon : fin près de soi, plus large au loin
-export const pasRayon = (distance) => Math.max(25, distance / 120);
+// Pas d'échantillonnage du relief le long d'un rayon : fin près de soi, plus large au loin, mais jamais plus large
+// qu'un pixel du relief lu à cette distance (`altitudeA.pixel(d)`, en m) : au-delà, le haut d'une crête lointaine
+// était tantôt attrapé, tantôt sauté d'un cap au voisin, et la ligne d'horizon faisait des marches
+export const pasRayon = (distance, pixel = Infinity) => Math.max(25, Math.min(distance / 120, pixel));
+const pasDe = (altitudeA) => (d) => pasRayon(d, altitudeA.pixel?.(d) ?? Infinity);
+
+// Relief lu à plusieurs précisions selon la distance (zones de rayons croissants). Près de la limite d'une zone,
+// on passe en fondu à la suivante, sur les derniers `FONDU_ZONES` de son rayon : un passage brusque (relief fin,
+// puis lissé) faisait sauter la hauteur d'une crête à cheval sur la limite. → [{ zone (indice), poids }]
+export const FONDU_ZONES = 0.2;
+export function poidsZones(distance, rayons) {
+  const i = rayons.findIndex((r) => distance <= r);
+  if (i < 0) return [{ zone: rayons.length - 1, poids: 1 }];
+  const debutFondu = rayons[i] * (1 - FONDU_ZONES);
+  if (i === rayons.length - 1 || distance <= debutFondu) return [{ zone: i, poids: 1 }];
+  const f = (distance - debutFondu) / (rayons[i] - debutFondu);
+  return [{ zone: i, poids: 1 - f }, { zone: i + 1, poids: f }];
+}
+
+// Imprécision des tuiles de relief (m). Le relief qui cache est abaissé d'autant : près de soi, quelques mètres
+// d'erreur font un angle énorme (3 m à 50 m : 3,4°). Au Brévent, une bosse de 3 m à 50 m, qui n'existe que dans
+// les tuiles, cachait toute la chaîne du Mont-Blanc dans certains caps : la ligne plongeait jusqu'au premier plan.
+// Au loin, l'effet est négligeable (0,04° à 15 km).
+export const IMPRECISION_RELIEF = 10;
 
 // Le plus grand angle du relief entre l'observateur et `distance` (exclue), dans un cap donné.
 // `altitudeA(lng, lat, distance)` lit le relief ; `depuis.altitude` : hauteur des yeux.
 export function angleMaxRelief(depuis, cap, distance, altitudeA, options) {
   let max = -90;
-  for (let d = pasRayon(0); d < distance; d += pasRayon(d)) {
+  const pas = pasDe(altitudeA);
+  for (let d = pas(0); d < distance; d += pas(d)) {
     const p = pointA(depuis, cap, d);
-    const a = angleApparent(altitudeA(p.lng, p.lat, d) - depuis.altitude, d, options);
+    const a = angleApparent(altitudeA(p.lng, p.lat, d) - IMPRECISION_RELIEF - depuis.altitude, d, options);
     if (a > max) max = a;
   }
   return max;
@@ -77,10 +100,11 @@ export function cretesCap(depuis, cap, altitudeA, { distanceMax = 100000, ...opt
   let max = -90;
   let crete = null;
   let creux = Infinity;
-  for (let d = pasRayon(0); d < distanceMax; d += pasRayon(d)) {
+  const pas = pasDe(altitudeA);
+  for (let d = pas(0); d < distanceMax; d += pas(d)) {
     const p = pointA(depuis, cap, d);
     const h = altitudeA(p.lng, p.lat, d);
-    const a = angleApparent(h - depuis.altitude, d, options);
+    const a = angleApparent(h - IMPRECISION_RELIEF - depuis.altitude, d, options);
     if (a >= max) {
       if (crete && creux < Infinity && crete.a - creux >= PROFONDEUR_CRETE && d - crete.d >= Math.max(150, crete.d * 0.03)) {
         cretes.push({ d: crete.d, h: crete.h });
