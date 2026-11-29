@@ -393,3 +393,42 @@ export const dureeListeErreurs = (nombre, zone) => Math.min(DUREES_LISTE[zone] ?
 
 // Question rejouée telle quelle : sans la réponse donnée la première fois
 export const questionSeule = ({ reponse, point, distance, ...question }) => question;
+
+// ---------- Fleuves (lot P.4f) ----------
+// Point le plus proche d'un fleuve (ses lignes : [[[lng, lat]…]…]) et sa distance en km. Chaque segment est mis à plat
+// autour de l'appui (projection équirectangulaire locale), assez juste à l'échelle d'un fleuve ; la distance finale est
+// celle du grand cercle. Un appui de l'autre côté de l'antiméridien est ramené de ±360°.
+export function plusProcheDuFleuve(point, lignes) {
+  const [x0, y0] = point;
+  const k = Math.cos((y0 * Math.PI) / 180);
+  const plat = ([lng, lat]) => {
+    let dx = lng - x0;
+    if (dx > 180) dx -= 360;
+    if (dx < -180) dx += 360;
+    return [dx * k, lat - y0];
+  };
+  let meilleur = null;
+  for (const ligne of lignes) {
+    for (let i = 0; i < ligne.length; i += 1) {
+      const a = plat(ligne[i]);
+      const b = i + 1 < ligne.length ? plat(ligne[i + 1]) : a;
+      const dx = b[0] - a[0];
+      const dy = b[1] - a[1];
+      const l2 = dx * dx + dy * dy;
+      const t = l2 ? Math.max(0, Math.min(1, -(a[0] * dx + a[1] * dy) / l2)) : 0;
+      const px = a[0] + t * dx;
+      const py = a[1] + t * dy;
+      const d2 = px * px + py * py;
+      if (!meilleur || d2 < meilleur.d2) meilleur = { d2, lng: x0 + px / (k || 1e-9), lat: y0 + py };
+    }
+  }
+  if (!meilleur) return null;
+  const position = [((meilleur.lng + 540) % 360) - 180, meilleur.lat];
+  return { position, distance: distanceKm(point, position) };
+}
+
+// Écart accepté pour un fleuve : 100 km dans le monde ; dans un pays, selon sa taille (de 10 à 60 km)
+export function seuilFleuve(emprisePays = null) {
+  if (!emprisePays) return 100;
+  return Math.round(Math.min(60, Math.max(10, taillePays(emprisePays) * 0.03)));
+}

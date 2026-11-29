@@ -272,7 +272,7 @@ src/                    Tout le code (détail ci-dessous)
 **Jeux**
 | Fichier | Rôle |
 |---|---|
-| `jeux.js`, `jeu-calcul.js` | Section Jeux du menu (lot P.4a), ligne « Géographie » : quiz des pays sur le globe, modes Drapeaux, Capitales, Où est-ce ? (appui sur le globe), Liste chrono, Révise tes erreurs et Fiches des pays (drapeau, capitale, région, superficie, triées par endroit) (réglage dans le menu, partie dans un panneau posé sur la carte, zoom limité et textes de la carte masqués pendant la partie) ; calculs purs : noms des pays et des capitales, saisie tolérante, tirages, choix, records (testés) |
+| `jeux.js`, `jeu-calcul.js` | Section Jeux du menu (lot P.4a), ligne « Géographie » : quiz des pays sur le globe, modes Drapeaux, Capitales, Où est-ce ? (appui sur le globe), Fleuves (lot P.4f, 29 novembre 2026 : « Où est ce fleuve ? » noté à la distance du cours, `plusProcheDuFleuve`, ou « Quel est ce fleuve ? » allumé en rose ; du monde ou d'un pays ; pas dans « Révise tes erreurs »), Liste chrono, Révise tes erreurs et Fiches des pays (drapeau, capitale, région, superficie, triées par endroit) (réglage dans le menu, partie dans un panneau posé sur la carte, zoom limité et textes de la carte masqués pendant la partie) ; calculs purs : noms des pays et des capitales, saisie tolérante, tirages, choix, records (testés) |
 
 **Randonnée et Vélo**
 | Fichier | Rôle |
@@ -318,6 +318,7 @@ Fichiers générés par `scripts/`, à relancer seulement pour rafraîchir les d
 | `public/data/lune/relief/` (341 tuiles Terrain RGB, zoom 0 à 4, 1,3 km par pixel) et `lune/noms.json` (2 023 lieux) | 65 Mo et 178 Ko | `node scripts/extraire-relief-lune.mjs` (grille LOLA `ldem_64` du PDS, 530 Mo en cache) et `node scripts/extraire-noms-lune.mjs` (gazetteer IAU/USGS) ; hors du préchargement |
 
 | `public/data/jeux/villes.json` (2 057 villes : monde et par pays) | 220 Ko | `node scripts/extraire-villes-jeu.mjs` (Natural Earth 1/10 000 000), après `extraire-pays-jeu.mjs` ; hors du préchargement |
+| `public/data/jeux/fleuves.json` (78 fleuves du monde, choisis à la main ; ceux de 60 pays, 6 à 25 chacun) | 580 Ko | `node scripts/extraire-fleuves-jeu.mjs` (Natural Earth 1/10 000 000 et complément européen, domaine public ; noms français écrits à la main pour le monde) ; hors du préchargement |
 | `public/data/jeux/pays.json` (197 pays, capitale, région, superficie) et `jeux/drapeaux/` (197 SVG) | 420 Ko et 1,7 Mo | `node scripts/extraire-pays-jeu.mjs <dossier de flag-icons>` (Natural Earth, domaine public ; flag-icons, MIT, à créditer) ; hors du préchargement |
 | `public/data/jeux/fiches.json` (habitants, point culminant et sa position, langues, monnaies, fuseaux, voisins, accès à la mer) et `jeux/anecdotes.json` (une anecdote par pays, FR et EN, écrites à la main) | 59 Ko et 50 Ko | `node scripts/extraire-fiches-pays.mjs` (mledoze/countries, ODbL ; Wikidata, CC0 ; zone1970.tab de l'IANA) ; anecdotes : à la main ; hors du préchargement |
 
