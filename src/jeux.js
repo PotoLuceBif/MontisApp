@@ -11,7 +11,7 @@ import { surLangue, t, ta, ti, tt } from './i18n.js';
 import {
   DUREES_LISTE, LONGUEUR_COURTE, ZONES, cleRecord, formatChrono, index, indexCapitales, jumeau, meilleur, melanger, nomPays, paysDeZone,
   proposerChoix, reconnaitre, suggerer, distanceKm, distancePays, dansPays, seuilVille, SEUIL_PETIT_PAYS, noterErreur, lireErreur, trierFiches, priseAuVol, normaliser,
-  densite, dureeListeErreurs, questionSeule, resumeFuseaux, zonesArchipel, dansArchipel, plusProcheDuFleuve, seuilFleuve,
+  densite, dureeListeErreurs, questionSeule, resumeFuseaux, zonesArchipel, dansArchipel, plusProcheDuFleuve,
 } from './jeu-calcul.js';
 import { formatAltitude, formatDistance, formatSurface, imperial, nombre } from './unites.js';
 
@@ -47,6 +47,11 @@ const ICONE_PASSER = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12
 // Fleuves (lot P.4f) : le fleuve de la question en rose, les fleuves répondus en vert ou rouge
 const SOURCE_FLEUVES = 'jeu-fleuves';
 const COUCHES_FLEUVES = ['jeu-fleuves-halo', 'jeu-fleuves-trait'];
+// Tous les fleuves de la partie, en trait clair à épaisseur constante : visibles même sur le globe entier, on touche
+// celui qu'on choisit (demande du propriétaire du 29 novembre 2026) ; un appui prend le plus proche à RAYON_FLEUVE px
+const SOURCE_FLEUVES_TOUS = 'jeu-fleuves-tous';
+const COUCHE_FLEUVES_TOUS = 'jeu-fleuves-tous';
+const RAYON_FLEUVE = 18;
 const SOURCE_OU = 'jeu-ou';
 const COUCHES_OU = ['jeu-ou-trait', 'jeu-ou-points', 'jeu-ou-distance'];
 const ZOOM_MAX_VILLES_PAYS = 7; // « Villes d'un pays » : assez près pour placer une ville
@@ -866,6 +871,47 @@ export function creerJeux(map, { fermerMenu = () => {}, ouvrirMenu = () => {} } 
       this.repereSommet.getElement().querySelector('span').textContent =
         `${majuscule(sommet[langue()] ?? sommet.fr)} · ${formatAltitude(sommet.altitude)}`;
     },
+    // Tous les fleuves jouables de la partie (ids), en fond ; [] les retire
+    fleuvesDuJeu(ids) {
+      const donneesTous = {
+        type: 'FeatureCollection',
+        features: ids.map((id) => ({ type: 'Feature', properties: { id }, geometry: { type: 'MultiLineString', coordinates: fleuves.parId.get(id).lignes } })),
+      };
+      const source = map.getSource(SOURCE_FLEUVES_TOUS);
+      this.survol = null;
+      if (source) {
+        source.setData(donneesTous);
+        return;
+      }
+      if (!ids.length) return;
+      map.addSource(SOURCE_FLEUVES_TOUS, { type: 'geojson', data: donneesTous, promoteId: 'id' });
+      const survole = ['boolean', ['feature-state', 'survol'], false];
+      map.addLayer({
+        id: COUCHE_FLEUVES_TOUS, type: 'line', source: SOURCE_FLEUVES_TOUS, layout: { 'line-cap': 'round', 'line-join': 'round' },
+        // Cyan des eaux de la DA, plus épais que les frontières blanches du jeu pour ne pas s'y confondre
+        paint: { 'line-color': '#5fd4ff', 'line-opacity': ['case', survole, 1, 0.85], 'line-width': ['case', survole, 3.6, 2] },
+      }, map.getLayer(COUCHES_FLEUVES[0]) ? COUCHES_FLEUVES[0] : undefined);
+    },
+    // Le fleuve tracé le plus proche d'un appui (px à l'écran, et sa position), à moins de RAYON_FLEUVE px ; sinon null
+    fleuveSous(ecran, position) {
+      if (!map.getLayer(COUCHE_FLEUVES_TOUS)) return null;
+      const boite = [[ecran.x - RAYON_FLEUVE, ecran.y - RAYON_FLEUVE], [ecran.x + RAYON_FLEUVE, ecran.y + RAYON_FLEUVE]];
+      const ids = [...new Set(map.queryRenderedFeatures(boite, { layers: [COUCHE_FLEUVES_TOUS] }).map((f) => f.properties.id))];
+      let meilleur = null;
+      for (const id of ids) {
+        const proche = plusProcheDuFleuve(position, fleuves.parId.get(id).lignes);
+        if (proche && (!meilleur || proche.distance < meilleur.distance)) meilleur = { id, distance: proche.distance };
+      }
+      return meilleur?.id ?? null;
+    },
+    survol: null,
+    survoler(id) {
+      if (id === this.survol || !map.getSource(SOURCE_FLEUVES_TOUS)) return;
+      if (this.survol !== null) map.setFeatureState({ source: SOURCE_FLEUVES_TOUS, id: this.survol }, { survol: false });
+      if (id !== null) map.setFeatureState({ source: SOURCE_FLEUVES_TOUS, id }, { survol: true });
+      this.survol = id;
+      map.getCanvas().style.cursor = id === null ? '' : 'pointer';
+    },
     // Fleuves dessinés sur le globe : [{ id, etat: 'question' | 'trouve' | 'rate' }]
     fleuves(liste) {
       const donneesFleuves = {
@@ -1049,8 +1095,10 @@ export function creerJeux(map, { fermerMenu = () => {}, ouvrirMenu = () => {} } 
     },
     retirer() {
       this.toutEffacer();
-      [...COUCHES, ...COUCHES_CAPITALE, ...COUCHES_OU, ...COUCHES_FLEUVES].forEach((id) => map.getLayer(id) && map.removeLayer(id));
-      [SOURCE, SOURCE_POINTS, SOURCE_CAPITALE, SOURCE_OU, SOURCE_FLEUVES].forEach((id) => map.getSource(id) && map.removeSource(id));
+      [...COUCHES, ...COUCHES_CAPITALE, ...COUCHES_OU, ...COUCHES_FLEUVES, COUCHE_FLEUVES_TOUS].forEach((id) => map.getLayer(id) && map.removeLayer(id));
+      [SOURCE, SOURCE_POINTS, SOURCE_CAPITALE, SOURCE_OU, SOURCE_FLEUVES, SOURCE_FLEUVES_TOUS].forEach((id) => map.getSource(id) && map.removeSource(id));
+      map.getCanvas().style.cursor = '';
+      this.survol = null;
       map.off('styledata', this.surStyle);
       cancelAnimationFrame(this.attenteStyle);
       this.attenteStyle = 0;
@@ -1343,9 +1391,8 @@ export function creerJeux(map, { fermerMenu = () => {}, ouvrirMenu = () => {} } 
     if (mode === 'fleuves') {
       const parPays = zone !== 'monde';
       const ids = parPays ? fleuves.parPays[zone] ?? [] : fleuves.monde;
-      const seuil = seuilFleuve(parPays ? donnees.parCode.get(zone).emprise : null);
       const typeFleuve = sens === 'ou' ? 'ou-fleuve' : 'fleuve';
-      return couper(melanger(ids)).map((id) => ({ type: typeFleuve, fleuve: id, code: parPays ? zone : null, seuil, parPays, cle: `fleuve:${id}` }));
+      return couper(melanger(ids)).map((id) => ({ type: typeFleuve, fleuve: id, code: parPays ? zone : null, parPays, cle: `fleuve:${id}` }));
     }
     const type = typeDe(reglage);
     if (type === 'ou-ville') {
@@ -1426,7 +1473,16 @@ export function creerJeux(map, { fermerMenu = () => {}, ouvrirMenu = () => {} } 
       jeu.element.classList.remove('jeux-deplie');
       globe.poser(codesZone, zoomMax);
       // Toucher le globe répond aux questions « Où est-ce ? » ; toucher la carte ferme le clavier
-      this.ecouteAppui = (event) => this.appui([event.lngLat.lng, event.lngLat.lat]);
+      this.ecouteAppui = (event) => this.appui([event.lngLat.lng, event.lngLat.lat], event.point);
+      globe.fleuvesDuJeu(jeuFleuves ? (reglage.zone === 'monde' ? fleuves.monde : fleuves.parPays[reglage.zone] ?? []) : []);
+      // À la souris, le fleuve sous le pointeur s'éclaire avant le clic
+      if (jeuFleuves && reglage.sens === 'ou' && window.matchMedia('(hover: hover)').matches) {
+        this.ecouteSurvol = (event) => {
+          const q = this.en?.questions[this.en.indice];
+          globe.survoler(q?.type === 'ou-fleuve' && !this.en.repondu ? globe.fleuveSous(event.point, [event.lngLat.lng, event.lngLat.lat]) : null);
+        };
+        map.on('mousemove', this.ecouteSurvol);
+      }
       map.on('click', this.ecouteAppui);
       map.on('touchstart', fermerClavier);
       map.on('mousedown', fermerClavier);
@@ -1484,6 +1540,9 @@ export function creerJeux(map, { fermerMenu = () => {}, ouvrirMenu = () => {} } 
       this.minuterie = null;
       if (this.ecouteAppui) map.off('click', this.ecouteAppui);
       this.ecouteAppui = null;
+      if (this.ecouteSurvol) map.off('mousemove', this.ecouteSurvol);
+      this.ecouteSurvol = null;
+      globe.survoler(null);
       map.off('touchstart', fermerClavier);
       map.off('mousedown', fermerClavier);
       globe.toutEffacer();
@@ -1552,8 +1611,11 @@ export function creerJeux(map, { fermerMenu = () => {}, ouvrirMenu = () => {} } 
     // Cadrage au début d'une question « Où est-ce ? » : la zone, ou le pays des villes
     cadrerQuestion(q) {
       const p = this.en;
-      if (q.parPays) globe.allerA(q.code, ZOOM_MAX_VILLES_PAYS, VOL_OU);
-      else if (q.type === 'ou-fleuve') globe.zone('monde', VOL_OU);
+      // Fleuves : cadrés à la première question seulement ; ensuite la vue reste (on cherche parmi les fleuves tracés,
+      // et la réponse d'avant, en vert, reste à l'écran)
+      if (q.type === 'ou-fleuve') {
+        if (this.en.indice === 0) (q.parPays ? globe.allerA(q.code, ZOOM_MAX_VILLES_PAYS, VOL_OU) : globe.zone('monde', VOL_OU));
+      } else if (q.parPays) globe.allerA(q.code, ZOOM_MAX_VILLES_PAYS, VOL_OU);
       else globe.zone(p.reglage.mode === 'revision' || p.erreursSeules ? donnees.parCode.get(q.code).zones[0] : p.reglage.zone, VOL_OU);
     },
 
@@ -1711,13 +1773,13 @@ export function creerJeux(map, { fermerMenu = () => {}, ouvrirMenu = () => {} } 
           : t(juste ? 'jeux.bravo' : 'jeux.rate', { nom: paysAvecDrapeau(code) }));
     },
 
-    // Appui sur le globe (null : « Je ne sais pas »)
-    appui(point) {
+    // Appui sur le globe (null : « Je ne sais pas ») ; `ecran` : sa position en px (fleuves)
+    appui(point, ecran = null) {
       const p = this.en;
       if (!p || p.repondu || p.fin) return;
       const q = p.questions[p.indice];
       if (q?.type === 'ou-fleuve') {
-        this.appuiFleuve(q, point);
+        this.appuiFleuve(q, point, ecran);
         return;
       }
       if (!q || (q.type !== 'ou-pays' && q.type !== 'ou-ville')) return;
@@ -1888,10 +1950,7 @@ export function creerJeux(map, { fermerMenu = () => {}, ouvrirMenu = () => {} } 
       const q = p.questions[p.indice];
       const juste = reponse === q.fleuve;
       p.fleuvesRepondus.set(q.fleuve, juste);
-      const affiches = this.fleuvesAffiches();
-      // Le fleuve répondu à tort, en rouge le temps de la réponse
-      if (reponse !== null && !juste && !p.fleuvesRepondus.has(reponse)) affiches.push({ id: reponse, etat: 'rate' });
-      globe.fleuves(affiches);
+      this.montrerReponseFleuve(q.fleuve, juste ? null : reponse);
       jeu.corps.querySelectorAll('.jeux-choix button, .jeux-suggestions button').forEach((bouton) => {
         bouton.disabled = true;
         if (Number(bouton.dataset.code) === q.fleuve) bouton.classList.add('juste');
@@ -1911,28 +1970,37 @@ export function creerJeux(map, { fermerMenu = () => {}, ouvrirMenu = () => {} } 
       this.conclure(juste, t(juste ? 'jeux.bravo-fleuve' : 'jeux.rate-fleuve', { nom: nomFleuve(q.fleuve) }));
     },
 
-    // Où est ce fleuve ? Juste à moins de q.seuil km de son cours
-    appuiFleuve(q, point) {
+    // Où est ce fleuve ? Le fleuve touché (le plus proche du doigt parmi ceux tracés) ; juste si c'est le bon.
+    // Un appui loin de tout fleuve ne compte pas : on le dit, la question reste
+    appuiFleuve(q, point, ecran) {
       const p = this.en;
-      const f = fleuves.parId.get(q.fleuve);
       const { nom: nomFleuve } = lesFleuves();
-      const proche = point ? plusProcheDuFleuve(point, f.lignes) : null;
-      const juste = Boolean(proche) && proche.distance <= q.seuil;
-      p.fleuvesRepondus.set(q.fleuve, juste);
-      globe.fleuves(this.fleuvesAffiches());
-      const [sudOuest, nordEst] = coinsFleuve(q.fleuve);
-      if (proche) {
-        p.distances.push(juste ? 0 : proche.distance);
-        if (!juste) globe.ecart(point, proche.position, false, { texte: formatDistance(Math.round(proche.distance) * 1000) });
-        globe.cadrerPoints(point, sudOuest, q.parPays ? 7 : 5.5, [nordEst], VOL_OU);
-      } else {
-        globe.cadrerPoints(sudOuest, nordEst, q.parPays ? 7 : 5.5, [], VOL_OU);
+      const touche = point && ecran ? globe.fleuveSous(ecran, point) : null;
+      if (point && touche === null) {
+        $('.jeux-retour', jeu.corps).innerHTML = `<p class="note">${t('jeux.touche-un-fleuve')}</p>`;
+        return;
       }
-      p.reponseDonnee = { point, distance: proche?.distance ?? null };
+      globe.survoler(null);
+      const juste = touche === q.fleuve;
+      p.fleuvesRepondus.set(q.fleuve, juste);
+      this.montrerReponseFleuve(q.fleuve, juste ? null : touche);
       const nom = nomFleuve(q.fleuve);
+      if (!juste) {
+        const [sudOuest, nordEst] = coinsFleuve(q.fleuve);
+        globe.cadrerPoints(sudOuest, nordEst, q.parPays ? 7 : 5, touche !== null ? coinsFleuve(touche) : [], VOL_OU);
+      }
+      p.reponseDonnee = { reponse: touche };
       this.conclure(juste, !point
         ? t('jeux.ou-passe', { nom })
-        : juste ? t('jeux.ou-fleuve-juste', { nom }) : t('jeux.ou-rate', { nom, distance: formatDistance(Math.round(proche.distance) * 1000) }));
+        : juste ? t('jeux.ou-fleuve-juste', { nom }) : t('jeux.fleuve-touche-rate', { nom, touche: nomFleuve(touche) }));
+    },
+
+    // Le temps de la réponse : le bon fleuve en vert, celui répondu à tort en rouge (ensuite, le raté reste rouge)
+    montrerReponseFleuve(bon, faux = null) {
+      const affiches = this.fleuvesAffiches().filter(({ id }) => id !== bon && id !== faux);
+      affiches.push({ id: bon, etat: 'trouve' });
+      if (faux !== null) affiches.push({ id: faux, etat: 'rate' });
+      globe.fleuves(affiches);
     },
 
     // ----- Fiches des pays ; ‹ › pour passer au pays suivant -----
@@ -2292,17 +2360,10 @@ export function creerJeux(map, { fermerMenu = () => {}, ouvrirMenu = () => {} } 
       if (revueFleuve) {
         const { nom: nomFleuve } = lesFleuves();
         const [sudOuest, nordEst] = coinsFleuve(q.fleuve);
-        if (type === 'ou-fleuve') {
-          const distance = q.point ? formatDistance(Math.round(q.distance) * 1000) : null;
-          tete = `<p class="jeux-consigne">${t('jeux.consigne-ou-fleuve')}</p><p class="jeux-capitale">${nomFleuve(q.fleuve)}</p>`;
-          lignes = q.point ? ligne('jeux.ton-appui', t('jeux.a-distance', { distance }), 'faux') : ligne('jeux.ta-reponse', passee, 'faux');
-          globe.fleuves([{ id: q.fleuve, etat: 'trouve' }]);
-          if (q.point) {
-            globe.ecart(q.point, plusProcheDuFleuve(q.point, fleuves.parId.get(q.fleuve).lignes).position, false, { texte: t('jeux.a-distance', { distance }), appuiFaux: true });
-            globe.cadrerPoints(q.point, sudOuest, q.parPays ? 7 : 5.5, [nordEst]);
-          } else globe.cadrerPoints(sudOuest, nordEst, q.parPays ? 7 : 5.5);
-        } else {
-          tete = `<p class="jeux-consigne">${t('jeux.sens-fleuve-quel')}</p>`;
+        {
+          tete = type === 'ou-fleuve'
+            ? `<p class="jeux-consigne">${t('jeux.sens-fleuve-ou')}</p><p class="jeux-capitale">${nomFleuve(q.fleuve)}</p>`
+            : `<p class="jeux-consigne">${t('jeux.sens-fleuve-quel')}</p>`;
           lignes = ligne('jeux.ta-reponse', reponse !== null && reponse !== undefined ? barrer(nomFleuve(reponse)) : passee, 'faux') + ligne('jeux.bonne-reponse', nomFleuve(q.fleuve), 'juste');
           globe.fleuves([...(reponse !== null && reponse !== undefined ? [{ id: reponse, etat: 'rate' }] : []), { id: q.fleuve, etat: 'trouve' }]);
           const autres = reponse !== null && reponse !== undefined ? coinsFleuve(reponse) : [];

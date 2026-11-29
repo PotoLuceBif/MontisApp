@@ -272,7 +272,7 @@ src/                    Tout le code (détail ci-dessous)
 **Jeux**
 | Fichier | Rôle |
 |---|---|
-| `jeux.js`, `jeu-calcul.js` | Section Jeux du menu (lot P.4a), ligne « Géographie » : quiz des pays sur le globe, modes Drapeaux, Capitales, Où est-ce ? (appui sur le globe), Fleuves (lot P.4f, 29 novembre 2026 : « Où est ce fleuve ? » noté à la distance du cours, `plusProcheDuFleuve`, ou « Quel est ce fleuve ? » allumé en rose ; du monde ou d'un pays ; pas dans « Révise tes erreurs »), Liste chrono, Révise tes erreurs et Fiches des pays (drapeau, capitale, région, superficie, triées par endroit) (réglage dans le menu, partie dans un panneau posé sur la carte, zoom limité et textes de la carte masqués pendant la partie) ; calculs purs : noms des pays et des capitales, saisie tolérante, tirages, choix, records (testés) |
+| `jeux.js`, `jeu-calcul.js` | Section Jeux du menu (lot P.4a), ligne « Géographie » : quiz des pays sur le globe, modes Drapeaux, Capitales, Où est-ce ? (appui sur le globe), Fleuves (lot P.4f, 29 novembre 2026 : tous les fleuves de la partie tracés en cyan à tous les zooms (`fleuvesDuJeu`), « Où est ce fleuve ? » se joue en touchant l'un d'eux, le plus proche du doigt (`fleuveSous`, survol à la souris), « Quel est ce fleuve ? » l'allume en rose ; carte cadrée à la première question seulement ; du monde ou d'un pays ; pas dans « Révise tes erreurs »), Liste chrono, Révise tes erreurs et Fiches des pays (drapeau, capitale, région, superficie, triées par endroit) (réglage dans le menu, partie dans un panneau posé sur la carte, zoom limité et textes de la carte masqués pendant la partie) ; calculs purs : noms des pays et des capitales, saisie tolérante, tirages, choix, records (testés) |
 
 **Randonnée et Vélo**
 | Fichier | Rôle |

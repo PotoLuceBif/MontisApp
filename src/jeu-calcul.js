@@ -427,8 +427,3 @@ export function plusProcheDuFleuve(point, lignes) {
   return { position, distance: distanceKm(point, position) };
 }
 
-// Écart accepté pour un fleuve : 100 km dans le monde ; dans un pays, selon sa taille (de 10 à 60 km)
-export function seuilFleuve(emprisePays = null) {
-  if (!emprisePays) return 100;
-  return Math.round(Math.min(60, Math.max(10, taillePays(emprisePays) * 0.03)));
-}
