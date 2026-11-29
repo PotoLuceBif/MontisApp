@@ -1,0 +1,102 @@
+// Planètes du système solaire dans le ciel de l'espace (demande du propriétaire du 29 novembre 2026) : position
+// vue de la Terre à un instant, distance et part éclairée. Éléments orbitaux approchés du JPL (E. M. Standish,
+// « Keplerian Elements for Approximate Positions of the Major Planets », valables de 1800 à 2050) : environ une
+// minute d'arc, bien en dessous de ce qui se voit à l'écran. Calcul pur, sans réseau : marche hors ligne.
+
+const RAD = Math.PI / 180;
+const OBLIQUITE = 23.43928 * RAD; // écliptique J2000
+export const KM_PAR_UA = 149597870.7;
+
+// [a (ua), e, I, L, ϖ, Ω] en J2000 (degrés), puis leur variation par siècle
+const ELEMENTS = {
+  mercure: [[0.38709927, 0.20563593, 7.00497902, 252.2503235, 77.45779628, 48.33076593], [0.00000037, 0.00001906, -0.00594749, 149472.67411175, 0.16047689, -0.12534081]],
+  venus: [[0.72333566, 0.00677672, 3.39467605, 181.9790995, 131.60246718, 76.67984255], [0.0000039, -0.00004107, -0.0007889, 58517.81538729, 0.00268329, -0.27769418]],
+  terre: [[1.00000261, 0.01671123, -0.00001531, 100.46457166, 102.93768193, 0], [0.00000562, -0.00004392, -0.01294668, 35999.37244981, 0.32327364, 0]],
+  mars: [[1.52371034, 0.0933941, 1.84969142, -4.55343205, -23.94362959, 49.55953891], [0.00001847, 0.00007882, -0.00813131, 19140.30268499, 0.44441088, -0.29257343]],
+  jupiter: [[5.202887, 0.04838624, 1.30439695, 34.39644051, 14.72847983, 100.47390909], [-0.00011607, -0.00013253, -0.00183714, 3034.74612775, 0.21252668, 0.20469106]],
+  saturne: [[9.53667594, 0.05386179, 2.48599187, 49.95424423, 92.59887831, 113.66242448], [-0.0012506, -0.00050991, 0.00193609, 1222.49362201, -0.41897216, -0.28867794]],
+  uranus: [[19.18916464, 0.04725744, 0.77263783, 313.23810451, 170.9542763, 74.01692503], [-0.00196176, -0.00004397, -0.00242939, 428.48202785, 0.40805281, 0.04240589]],
+  neptune: [[30.06992276, 0.00859048, 1.77004347, -55.12002969, 44.96476227, 131.78422574], [0.00026291, 0.00005105, 0.00035372, 218.45945325, -0.32241464, -0.00508664]],
+};
+
+// Les sept, dans l'ordre depuis le soleil, avec leur taille dessinée (diamètre en px, agrandie pour être repérée :
+// la vraie serait sous le pixel) et leur diamètre réel (km)
+export const PLANETES = [
+  { id: 'mercure', taille: 13, diametre: 4879 },
+  { id: 'venus', taille: 17, diametre: 12104 },
+  { id: 'mars', taille: 15, diametre: 6779 },
+  { id: 'jupiter', taille: 24, diametre: 139820 },
+  { id: 'saturne', taille: 30, diametre: 116460 }, // anneaux compris : le disque en fait 46 %
+  { id: 'uranus', taille: 17, diametre: 50724 },
+  { id: 'neptune', taille: 17, diametre: 49244 },
+];
+
+const siecles = (date) => (date.getTime() / 86400000 + 2440587.5 - 2451545) / 36525;
+
+// Équation de Kepler (E − e sin E = M), par Newton
+function anomalieExcentrique(M, e) {
+  let E = M + e * Math.sin(M);
+  for (let i = 0; i < 8; i += 1) {
+    const dE = (E - e * Math.sin(E) - M) / (1 - e * Math.cos(E));
+    E -= dE;
+    if (Math.abs(dE) < 1e-10) break;
+  }
+  return E;
+}
+
+// Position héliocentrique dans l'écliptique J2000 (ua)
+export function positionHeliocentrique(id, date) {
+  const T = siecles(date);
+  const [base, taux] = ELEMENTS[id];
+  const [a, e, I, L, peri, noeud] = base.map((v, i) => v + taux[i] * T);
+  const omega = (peri - noeud) * RAD;
+  const O = noeud * RAD;
+  const i = I * RAD;
+  let M = ((L - peri) % 360 + 540) % 360 - 180;
+  M *= RAD;
+  const E = anomalieExcentrique(M, e);
+  const xp = a * (Math.cos(E) - e);
+  const yp = a * Math.sqrt(1 - e * e) * Math.sin(E);
+  const [co, so, cO, sO, ci, si] = [Math.cos(omega), Math.sin(omega), Math.cos(O), Math.sin(O), Math.cos(i), Math.sin(i)];
+  return {
+    x: (co * cO - so * sO * ci) * xp + (-so * cO - co * sO * ci) * yp,
+    y: (co * sO + so * cO * ci) * xp + (-so * sO + co * cO * ci) * yp,
+    z: so * si * xp + co * si * yp,
+  };
+}
+
+// Une planète vue de la Terre : ascension droite et déclinaison (degrés, comme le catalogue des étoiles), distance à la
+// Terre et au soleil (ua), part éclairée vue d'ici (0 à 1)
+export function planeteVue(id, date) {
+  const p = positionHeliocentrique(id, date);
+  const t = positionHeliocentrique('terre', date);
+  const [x, y, z] = [p.x - t.x, p.y - t.y, p.z - t.z];
+  // Écliptique → équateur
+  const ye = y * Math.cos(OBLIQUITE) - z * Math.sin(OBLIQUITE);
+  const ze = y * Math.sin(OBLIQUITE) + z * Math.cos(OBLIQUITE);
+  const distance = Math.hypot(x, ye, ze);
+  const r = Math.hypot(p.x, p.y, p.z);
+  const R = Math.hypot(t.x, t.y, t.z);
+  // Angle de phase (soleil – planète – Terre)
+  const cosPhase = Math.max(-1, Math.min(1, (r * r + distance * distance - R * R) / (2 * r * distance)));
+  return {
+    id,
+    ra: ((Math.atan2(ye, x) / RAD) + 360) % 360,
+    dec: Math.asin(ze / distance) / RAD,
+    distance,
+    distanceSoleil: r,
+    eclairee: (1 + cosPhase) / 2,
+  };
+}
+
+export const planetesVues = (date) => PLANETES.map(({ id }) => planeteVue(id, date));
+
+// Planète sous le doigt : la plus proche à moins de son rayon + `marge` px. points : [{ id, x, y, rayon }]
+export function planeteSous(points, x, y, marge = 14) {
+  let meilleure = null;
+  for (const p of points) {
+    const ecart = Math.hypot(p.x - x, p.y - y);
+    if (ecart <= p.rayon + marge && (!meilleure || ecart < meilleure.ecart)) meilleure = { id: p.id, ecart };
+  }
+  return meilleure?.id ?? null;
+}

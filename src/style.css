@@ -5583,3 +5583,8 @@ body.panorama-ciel .outil-rapide-titre .outil-rapide-vignette { width: 24px; hei
   .fiche-fermer::after { content: ''; position: absolute; inset: -8px; }
   :is(.ombres-maintenant, .ciel-lieu-bouton)::after { content: ''; position: absolute; inset: -7px 0; }
 }
+
+/* Planète touchée dans le ciel de l'espace (lune-bulle.js) : dessinée en grand en tête de sa fiche */
+.lune-bulle-planete { align-self: center; }
+.lune-bulle-planete[hidden] { display: none; }
+.lune-bulle-planete canvas { display: block; width: 64px; height: 64px; }

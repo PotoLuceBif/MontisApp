@@ -9,6 +9,9 @@ import { getMoonPosition } from 'suncalc';
 import { opaciteCiel } from './ciel-calcul.js';
 import { placerSoleil, projeterSoleil } from './soleil-ciel-calcul.js';
 import { instantEspace } from './heure-espace.js';
+import { nombre } from './unites.js';
+
+const MILLIONS_KM_PAR_UA = 149.6;
 
 const MARGE = 14; // px autour du disque : les astres sont petits, le doigt ne l'est pas
 
@@ -23,6 +26,7 @@ export function initBulleLune(map, ciel) {
     <button type="button" data-action="infos"><span data-i18n="lune-visite.informations"></span></button>
     <button type="button" data-action="visiter" class="principal"><span data-i18n="lune-visite.visiter"></span></button>
     <div class="lune-bulle-galaxie" hidden>
+      <span class="lune-bulle-planete" hidden></span>
       <strong data-cle="nom"></strong>
       <span class="lune-bulle-type" data-cle="type"></span>
       <dl>
@@ -40,15 +44,41 @@ export function initBulleLune(map, ciel) {
   const fermer = () => { bulle.hidden = true; };
   // Galaxies (demande du propriétaire du 23 novembre 2026) : une fiche courte à la place des boutons
   const galaxie = bulle.querySelector('.lune-bulle-galaxie');
-  function ouvrir(x, y, quoi) {
+  // Planètes (29 novembre 2026) : même fiche, avec la planète dessinée en grand et sa distance du moment
+  const imagePlanete = bulle.querySelector('.lune-bulle-planete');
+  function remplirPlanete(planete) {
+    const { id, distance } = planete;
+    galaxie.querySelectorAll('[data-cle]').forEach((el) => {
+      if (el.dataset.cle !== 'distance') poser(el, `planete.${id}.${el.dataset.cle}`);
+      else if (distance * MILLIONS_KM_PAR_UA < 1000) poser(el, 'planete.distance', { n: nombre(distance * MILLIONS_KM_PAR_UA, distance < 3 ? 1 : 0) });
+      else {
+        // Au-delà de Jupiter : « 1,3 milliard de km » plutôt que « 1 328 millions »
+        const milliards = (distance * MILLIONS_KM_PAR_UA) / 1000;
+        poser(el, milliards < 2 ? 'planete.distance-milliard' : 'planete.distance-milliards', { n: nombre(milliards, 1) });
+      }
+    });
+    const source = ciel?.imagePlanete(id, 64);
+    imagePlanete.replaceChildren();
+    if (source) {
+      const toile = document.createElement('canvas');
+      toile.width = source.width;
+      toile.height = source.height;
+      toile.getContext('2d').drawImage(source, 0, 0);
+      imagePlanete.append(toile);
+    }
+  }
+  function ouvrir(x, y, quoi, planete = null) {
     astre = quoi;
-    const estGalaxie = quoi.startsWith('galaxie:');
+    const estPlanete = quoi.startsWith('planete:');
+    const estGalaxie = quoi.startsWith('galaxie:') || estPlanete;
+    imagePlanete.hidden = !estPlanete;
     bulle.classList.toggle('soleil', quoi === 'soleil');
     bulle.classList.toggle('galaxie', estGalaxie);
     bulle.querySelector('[data-action="infos"]').hidden = estGalaxie;
     bulle.querySelector('[data-action="visiter"]').hidden = quoi !== 'lune';
     galaxie.hidden = !estGalaxie;
-    if (estGalaxie) {
+    if (estPlanete) remplirPlanete(planete);
+    else if (estGalaxie) {
       const id = quoi.slice('galaxie:'.length);
       galaxie.querySelectorAll('[data-cle]').forEach((el) => poser(el, `galaxie.${id}.${el.dataset.cle}`));
     }
@@ -77,8 +107,9 @@ export function initBulleLune(map, ciel) {
     const proche = (point) => point && Math.hypot(x - point.x, y - point.y) <= point.rayon + MARGE;
     const lune = ciel?.pointLune();
     const soleil = ciel?.pointSoleil();
+    const planete = ciel?.planeteEn(x, y, MARGE);
     const idGalaxie = ciel?.galaxieEn(x, y, MARGE);
-    const quoi = proche(lune) ? 'lune' : proche(soleil) ? 'soleil' : idGalaxie ? `galaxie:${idGalaxie}` : null;
+    const quoi = proche(lune) ? 'lune' : proche(soleil) ? 'soleil' : planete ? `planete:${planete.id}` : idGalaxie ? `galaxie:${idGalaxie}` : null;
     if (!quoi) {
       fermer();
       return;
@@ -90,9 +121,9 @@ export function initBulleLune(map, ciel) {
       return;
     }
     // Une galaxie peut couvrir une partie du ciel : la bulle s'ouvre sous le doigt
-    const point = quoi === 'lune' ? lune : quoi === 'soleil' ? soleil : { x, y };
+    const point = quoi === 'lune' ? lune : quoi === 'soleil' ? soleil : planete ?? { x, y };
     // Après le clic : le menu ferme ses panneaux au même clic (menu.js)
-    setTimeout(() => ouvrir(point.x, point.y, quoi));
+    setTimeout(() => ouvrir(point.x, point.y, quoi, planete));
   });
   window.addEventListener('montis:astre-touche', ({ detail }) => setTimeout(() => ouvrir(detail.x, detail.y, detail.astre)));
   map.on('movestart', (event) => { if (event.originalEvent) fermer(); });

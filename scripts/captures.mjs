@@ -404,6 +404,38 @@ const clavierSimule = async (p) => {
   await p.waitForTimeout(400);
 };
 
+// Cherche une vue du globe où deux planètes au moins sont dans le ciel, hors de la Terre (elles bougent avec les mois)
+async function cadrerPlanetes(page) {
+  await vue({ center: [0, 10], zoom: 1.2, bearing: 0, pitch: 60 })(page);
+  await page.waitForTimeout(2500);
+  for (let lng = -180; lng < 180; lng += 30) {
+    for (const pitch of [0, 50, 75]) {
+      for (const bearing of [0, 90, 180, 270]) {
+        await vue({ center: [lng, 10], zoom: 1.2, pitch, bearing })(page);
+        await page.waitForTimeout(250);
+        const n = await page.evaluate(() => {
+          const { clientWidth: l, clientHeight: h } = window.map.getContainer();
+          return (window.cielMontis?.planetes() ?? []).filter((p) => {
+            const r = window.map.project(window.map.unproject([p.x, p.y]));
+            return Math.hypot(r.x - p.x, r.y - p.y) > 3 && p.x > 30 && p.x < l - 30 && p.y > 140 && p.y < h - 140;
+          }).length;
+        });
+        if (n >= 2) return;
+      }
+    }
+  }
+}
+async function toucherPlanete(page) {
+  const p = await page.evaluate(() => {
+    const { clientWidth: l, clientHeight: h } = window.map.getContainer();
+    return (window.cielMontis?.planetes() ?? []).find((q) => {
+      const r = window.map.project(window.map.unproject([q.x, q.y]));
+      return Math.hypot(r.x - q.x, r.y - q.y) > 3 && q.x > 30 && q.x < l - 30 && q.y > 140 && q.y < h - 140;
+    }) ?? null;
+  });
+  if (p) await page.mouse.click(p.x, p.y);
+}
+
 const ECRANS = [
   { nom: 'accueil', actions: [] },
   // « Montis en 20 secondes », au premier lancement
@@ -851,6 +883,9 @@ const ECRANS = [
     nom: 'lune-visite-recherche-tycho',
     actions: [...ALLER_LUNE, async (page) => { await page.fill('.lune-recherche-champ', 'tycho'); }, (p) => p.waitForTimeout(800), clic('.lune-recherche-item'), (p) => p.waitForTimeout(9000)],
   },
+  // Planètes dans le ciel de l'espace (29 novembre 2026) : cadrage cherché pour en avoir deux hors du globe
+  { nom: 'globe-planetes', actions: [cadrerPlanetes, (p) => p.waitForTimeout(1500)] },
+  { nom: 'globe-planete-bulle', actions: [cadrerPlanetes, (p) => p.waitForTimeout(1500), toucherPlanete, (p) => p.waitForTimeout(1200)] },
   // Le soleil du ciel touché au dézoom : bulle Informations seule
   {
     nom: 'globe-soleil-bulle',
