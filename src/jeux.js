@@ -841,13 +841,50 @@ export function creerJeux(map, { fermerMenu = () => {}, ouvrirMenu = () => {} } 
       else this.etats.delete(code);
       if (etat === 'trouve' && eclat) this.pulser(code);
     },
-    pulser(code) {
+    // `battements` : le pays de la question bat deux fois à son arrivée à l'écran, pour qu'on le repère
+    pulser(code, battements = 1) {
       const debut = performance.now();
+      const etat = this.etats.get(code);
       const etape = (maintenant) => {
-        if (!map.getSource(SOURCE) || this.etats.get(code) !== 'trouve') return;
-        const avance = Math.min(1, (maintenant - debut) / 1000);
-        const valeur = (1 - avance) ** 2;
+        if (!map.getSource(SOURCE) || this.etats.get(code) !== etat || !['trouve', 'question'].includes(etat)) return;
+        const avance = Math.min(1, (maintenant - debut) / (1000 * battements));
+        const valeur = (1 - ((avance * battements) % 1)) ** 2 * (avance < 1 ? 1 : 0);
         for (const source of [SOURCE, SOURCE_POINTS]) map.setFeatureState({ source, id: code }, { eclat: valeur });
+        if (avance < 1) requestAnimationFrame(etape);
+      };
+      requestAnimationFrame(etape);
+    },
+    // Repérage de ce qu'on cherche (demande du propriétaire du 30 novembre 2026) : quand la caméra est arrivée,
+    // l'élément de la question bat (pays) ou pulse (fleuve)
+    apresVol(action) {
+      let fait = false;
+      const lancer = () => {
+        if (fait) return;
+        fait = true;
+        action();
+      };
+      map.once('moveend', lancer);
+      setTimeout(lancer, 1800);
+    },
+    // Vol vers un fleuve : tout son cours, un peu de marge autour pour situer, sans s'approcher au-delà de zoomMax
+    allerAuFleuve(id, zoomMax, duree = 1300) {
+      const [[ouest, sud], [est, nord]] = coinsFleuve(id);
+      const mx = (est - ouest) * 0.25;
+      const my = (nord - sud) * 0.25;
+      const camera = map.cameraForBounds([[ouest - mx, sud - my], [est + mx, nord + my]], { padding: this.marge(), maxZoom: zoomMax });
+      if (camera) map.flyTo({ ...camera, zoom: Math.max(1.6, Math.min(camera.zoom, zoomMax)), bearing: 0, pitch: 0, duration: duree });
+    },
+    // Le fleuve de la question pulse : son halo s'élargit deux fois puis revient
+    pulserFleuve() {
+      if (!map.getLayer(COUCHES_FLEUVES[0])) return;
+      const debut = performance.now();
+      const question = ['==', ['get', 'etat'], 'question'];
+      const etape = (maintenant) => {
+        if (!map.getLayer(COUCHES_FLEUVES[0])) return;
+        const avance = Math.min(1, (maintenant - debut) / 2000);
+        const valeur = (1 - ((avance * 2) % 1)) ** 2 * (avance < 1 ? 1 : 0);
+        map.setPaintProperty(COUCHES_FLEUVES[0], 'line-width', ['case', question, 12 + 18 * valeur, 8]);
+        map.setPaintProperty(COUCHES_FLEUVES[0], 'line-opacity', ['case', question, 0.6 + 0.35 * valeur, 0.35]);
         if (avance < 1) requestAnimationFrame(etape);
       };
       requestAnimationFrame(etape);
@@ -1690,7 +1727,10 @@ export function creerJeux(map, { fermerMenu = () => {}, ouvrirMenu = () => {} } 
       if (type === 'drapeau-pays' || type === 'capitale') {
         // Le pays de la question s'allume ; après le dessin du panneau, dont la hauteur décide de la marge
         globe.marquer(code, 'question');
-        requestAnimationFrame(() => globe.allerA(code));
+        requestAnimationFrame(() => {
+          globe.allerA(code);
+          globe.apresVol(() => globe.pulser(code, 2));
+        });
       } else if (p.reglage.mode === 'revision' || p.erreursSeules) {
         requestAnimationFrame(() => globe.zone(donnees.parCode.get(code).zones[0]));
       }
@@ -1909,9 +1949,11 @@ export function creerJeux(map, { fermerMenu = () => {}, ouvrirMenu = () => {} } 
           : `<div class="jeux-choix">${choixFleuves.map((id) => `<button type="button" data-code="${id}">${nomFleuve(id)}</button>`).join('')}</div>`}
         <div class="jeux-retour" aria-live="polite"></div>
       `;
-      // Le pays entier (on voit où coule le fleuve), ou le fleuve dans sa région du monde
-      const [sudOuest, nordEst] = coinsFleuve(q.fleuve);
-      requestAnimationFrame(() => (q.parPays ? globe.allerA(q.code, ZOOM_MAX_VILLES_PAYS) : globe.cadrerPoints(sudOuest, nordEst, 4.5)));
+      // Vol vers le fleuve, avec de la marge pour situer (demande du propriétaire du 30 novembre 2026), puis il pulse
+      requestAnimationFrame(() => {
+        globe.allerAuFleuve(q.fleuve, q.parPays ? 7 : 5);
+        globe.apresVol(() => globe.pulserFleuve());
+      });
       jeu.corps.querySelectorAll('.jeux-choix button').forEach((bouton) => {
         bouton.addEventListener('click', () => this.repondreFleuve(Number(bouton.dataset.code)));
       });
