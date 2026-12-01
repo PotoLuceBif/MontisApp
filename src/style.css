@@ -4016,6 +4016,13 @@ body.sur-la-lune .lune-visite .lune-visite-panneau.bf { display: grid !important
 .jeux-carte-textes strong { font-size: 15.5px; font-weight: 750; }
 .jeux-carte-textes > span { color: var(--texte-2); font-size: 12.5px; line-height: 1.35; }
 .jeux-carte-record { color: var(--accent); font-size: 11.5px; font-weight: 650; }
+/* Accueil des jeux : les jeux en tuiles (trois par ligne), la révision dessous (1er décembre 2026) */
+.jeux-groupe { margin: 2px 2px -4px; color: var(--texte-2); font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+.jeux-tuiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.jeux-carte.jeux-tuile { flex-direction: column; justify-content: center; gap: 8px; min-height: 96px; padding: 12px 4px 10px; text-align: center; }
+.jeux-tuile .jeux-carte-icone { flex: 0 0 auto; width: 44px; height: 44px; }
+.jeux-tuile strong { font-size: 12.5px; font-weight: 700; line-height: 1.2; }
+#menu-vue-jeux .menu-module > .menu-ligne { display: none; }
 .jeux-carte-record[hidden] { display: none; }
 .jeux-carte-fleche { flex: 0 0 18px; width: 18px; height: 18px; fill: none; stroke: var(--texte-2); stroke-width: 2; }
 .jeux-retour-cartes {

@@ -275,18 +275,18 @@ export function creerJeux(map, { fermerMenu = () => {}, ouvrirMenu = () => {} } 
   panneau.className = 'jeux';
   panneau.innerHTML = `
     <div class="jeux-accueil">
-      <p class="note" ${ti('jeux.intro')}>${t('jeux.intro')}</p>
-      <div class="jeux-cartes">
+      <!-- Les jeux en tuiles, la révision à part (demande du propriétaire du 1er décembre 2026 : neuf grandes cartes
+           empilées, c'était trop) ; l'aide de chaque jeu est sur son écran d'options -->
+      <p class="jeux-groupe" ${ti('jeux.quiz')}>${t('jeux.quiz')}</p>
+      <div class="jeux-tuiles">
         ${MODES.map((mode) => `
-          <button type="button" class="jeux-carte" data-mode="${mode}">
+          <button type="button" class="jeux-carte jeux-tuile" data-mode="${mode}" ${ta('title', `jeux.carte-${mode}-aide`)}>
             <span class="jeux-carte-icone jeux-carte-${mode}" aria-hidden="true"><svg viewBox="0 0 24 24">${ICONES_MODES[mode]}</svg></span>
-            <span class="jeux-carte-textes">
-              <strong ${ti(`jeux.carte-${mode}`)}>${t(`jeux.carte-${mode}`)}</strong>
-              <span ${ti(`jeux.carte-${mode}-aide`)}>${t(`jeux.carte-${mode}-aide`)}</span>
-              <small class="jeux-carte-record"></small>
-            </span>
-            <svg class="jeux-carte-fleche" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+            <strong ${ti(`jeux.carte-${mode}`)}>${t(`jeux.carte-${mode}`)}</strong>
           </button>`).join('')}
+      </div>
+      <p class="jeux-groupe" ${ti('jeux.reviser')}>${t('jeux.reviser')}</p>
+      <div class="jeux-cartes">
         <button type="button" class="jeux-carte" data-mode="fiches">
           <span class="jeux-carte-icone jeux-carte-fiches" aria-hidden="true"><svg viewBox="0 0 24 24">${ICONES_MODES.fiches}</svg></span>
           <span class="jeux-carte-textes">

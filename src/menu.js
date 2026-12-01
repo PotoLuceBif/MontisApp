@@ -1003,7 +1003,12 @@ export function initMenu(map) {
     // Jeux : on choisit ensuite le jeu (Géographie aujourd'hui, d'autres viendront)
     {
       cle: 'jeux', image: vignette('jeux'), titre: 'menu.jeux', detail: () => ['bande.jeux'],
-      action: () => ouvrirRubrique('jeux'),
+      action: () => {
+        ouvrirRubrique('jeux');
+        // Un seul thème pour l'instant : Géographie s'ouvre tout de suite, sa ligne est cachée (1er décembre 2026)
+        const etat = etatModule('jeux', 'quiz-pays');
+        if (etat && !etat.actif) etat.ligne.click();
+      },
     },
   ]);
 
