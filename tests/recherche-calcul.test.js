@@ -169,3 +169,24 @@ describe('lireCoordonnees', () => {
     expect(lireCoordonnees('95, 6')).toBeNull();
   });
 });
+
+describe('planètes dans la recherche', () => {
+  it('reconnaît le début du nom, dans les deux langues', async () => {
+    const { planetesCorrespondantes } = await import('../src/recherche-calcul.js');
+    expect(planetesCorrespondantes('Mars')).toEqual(['mars']);
+    expect(planetesCorrespondantes('ma')).toEqual(['mars']);
+    expect(planetesCorrespondantes('Vénus')).toEqual(['venus']);
+    expect(planetesCorrespondantes('saturn')).toEqual(['saturne']);
+    expect(planetesCorrespondantes('Mercury')).toEqual(['mercure']);
+    expect(planetesCorrespondantes('m')).toEqual([]);
+    expect(planetesCorrespondantes('Paris')).toEqual([]);
+  });
+  it('« planète » les donne toutes, « planète ju » Jupiter', async () => {
+    const { planetesCorrespondantes } = await import('../src/recherche-calcul.js');
+    expect(planetesCorrespondantes('Planète')).toHaveLength(7);
+    expect(planetesCorrespondantes('plan')).toHaveLength(7);
+    expect(planetesCorrespondantes('planets')).toHaveLength(7);
+    expect(planetesCorrespondantes('planète ju')).toEqual(['jupiter']);
+    expect(planetesCorrespondantes('pla')).toEqual([]);
+  });
+});

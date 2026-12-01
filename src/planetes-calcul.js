@@ -3,6 +3,8 @@
 // « Keplerian Elements for Approximate Positions of the Major Planets », valables de 1800 à 2050) : environ une
 // minute d'arc, bien en dessous de ce qui se voit à l'écran. Calcul pur, sans réseau : marche hors ligne.
 
+import { tempsSideral } from './ciel-calcul.js';
+
 const RAD = Math.PI / 180;
 const OBLIQUITE = 23.43928 * RAD; // écliptique J2000
 export const KM_PAR_UA = 149597870.7;
@@ -99,4 +101,11 @@ export function planeteSous(points, x, y, marge = 14) {
     if (ecart <= p.rayon + marge && (!meilleure || ecart < meilleure.ecart)) meilleure = { id: p.id, ecart };
   }
   return meilleure?.id ?? null;
+}
+
+// Point de la Terre qui a la planète au zénith (recherche d'une planète : la vue de l'espace se cale dessus,
+// comme pour la Lune, vueLuneAuNord de terre-vue-calcul.js)
+export function pointSousPlanete(id, date) {
+  const { ra, dec } = planeteVue(id, date);
+  return { lat: dec, lng: ((((ra - tempsSideral(date)) % 360) + 540) % 360) - 180 };
 }

@@ -637,6 +637,9 @@ svg.nuit .lune-cadran-astre { fill: var(--texte-2); opacity: 0.6; }
 .rech-effacer svg { width: 18px; height: 18px; }
 /* Dernières recherches : horloge sur l'icône, croix pour en oublier une */
 .rech-icone { position: relative; }
+/* Planète : petite image sur un fond d'espace */
+.rech-icone-planete { background: #0a0f24; }
+.rech-icone-planete canvas { width: 28px; height: 28px; }
 .rech-marque-recent {
   position: absolute; right: -4px; bottom: -4px; width: 16px; height: 16px;
   display: flex; align-items: center; justify-content: center;
@@ -4139,6 +4142,20 @@ body.sur-la-lune .lune-visite .lune-visite-panneau.bf { display: grid !important
   background: transparent; color: var(--accent); font: 700 14px/1 var(--police); cursor: pointer;
 }
 .jeux-reviser-avant:hover { background: var(--survol); }
+/* « Plus d'options » : réglages hors du jeu (éclairage), repliés et discrets sous les boutons */
+.jeux-plus { margin-top: 2px; }
+.jeux-plus summary {
+  display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; list-style: none;
+  color: var(--texte-2); font-size: 12.5px; font-weight: 600; cursor: pointer;
+}
+.jeux-plus summary::-webkit-details-marker { display: none; }
+.jeux-plus summary:hover { color: var(--texte); }
+.jeux-plus summary svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .2s; }
+.jeux-plus[open] summary svg { transform: rotate(180deg); }
+.jeux-plus-resume:not(:empty)::before { content: '· '; }
+.jeux-plus-resume { color: var(--texte-2); font-size: 12px; font-weight: 500; }
+.jeux-plus[open] .jeux-plus-resume { display: none; }
+.jeux-plus .jeux-reglage { padding: 2px 0 6px; }
 
 /* Revue des erreurs */
 .jeux-revue { display: grid; gap: 10px; }

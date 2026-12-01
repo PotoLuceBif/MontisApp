@@ -368,13 +368,6 @@ export function creerJeux(map, { fermerMenu = () => {}, ouvrirMenu = () => {} } 
           ${ZONES.map((zone) => `<button type="button" data-valeur="${zone}"><span ${ti(`jeux.zone-${zone}`)}>${t(`jeux.zone-${zone}`)}</span><small></small></button>`).join('')}
         </div>
       </div>
-      <div class="jeux-reglage">
-        <span class="jeux-legende" ${ti('jeux.eclairage')}>${t('jeux.eclairage')}</span>
-        <div class="segments" data-choix="eclairage" role="group" ${ta('aria-label', 'jeux.eclairage')}>
-          <button type="button" data-valeur="plein" ${ti('bande.eclairage-plein')}>${t('bande.eclairage-plein')}</button>
-          <button type="button" data-valeur="reel" ${ti('bande.eclairage-reel')}>${t('bande.eclairage-reel')}</button>
-        </div>
-      </div>
       <div class="jeux-reglage" data-pour="niveau">
         <span class="jeux-legende" ${ti('jeux.niveau')}>${t('jeux.niveau')}</span>
         <div class="segments" data-choix="niveau" role="group" ${ta('aria-label', 'jeux.niveau')}>
@@ -393,6 +386,17 @@ export function creerJeux(map, { fermerMenu = () => {}, ouvrirMenu = () => {} } 
       <button type="button" class="jeux-jouer">${tt('jeux.jouer')}</button>
       <button type="button" class="jeux-reviser-avant">${ICONE_LIVRE}<span ${ti('jeux.reviser-avant')}>${t('jeux.reviser-avant')}</span></button>
       <p class="note jeux-message" role="status" hidden></p>
+      <!-- Réglages qui ne changent pas le jeu lui-même, repliés à part (demande du propriétaire du 1er décembre 2026) -->
+      <details class="jeux-plus">
+        <summary><span ${ti('jeux.plus-options')}>${t('jeux.plus-options')}</span><small class="jeux-plus-resume"></small><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+        <div class="jeux-reglage">
+          <span class="jeux-legende" ${ti('bande.eclairage-titre')}>${t('bande.eclairage-titre')}</span>
+          <div class="segments" data-choix="eclairage" role="group" ${ta('aria-label', 'bande.eclairage-titre')}>
+            <button type="button" data-valeur="plein" ${ti('bande.eclairage-plein')}>${t('bande.eclairage-plein')}</button>
+            <button type="button" data-valeur="reel" ${ti('bande.eclairage-reel')}>${t('bande.eclairage-reel')}</button>
+          </div>
+        </div>
+      </details>
     </div>
   `;
   const $ = (selecteur, racine = panneau) => racine.querySelector(selecteur);
@@ -535,6 +539,8 @@ export function creerJeux(map, { fermerMenu = () => {}, ouvrirMenu = () => {} } 
       petit.textContent = record ? `${lieuDe(reglageEffectif(carte.dataset.mode))} · ${texteRecord(record)}` : '';
       petit.hidden = !record;
     });
+    // Replié, « Plus d'options » rappelle un éclairage autre que celui par défaut
+    $('.jeux-plus-resume').textContent = choix.eclairage === 'reel' ? t('bande.eclairage-reel') : '';
     const n = erreurs().length;
     $('.jeux-revision-aide').textContent = n ? t('jeux.carte-revision-aide', { n }) : t('jeux.carte-revision-vide');
     const { mode } = choix;

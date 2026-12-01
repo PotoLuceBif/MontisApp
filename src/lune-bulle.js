@@ -128,6 +128,27 @@ export function initBulleLune(map, ciel) {
   window.addEventListener('montis:astre-touche', ({ detail }) => setTimeout(() => ouvrir(detail.x, detail.y, detail.astre)));
   map.on('movestart', (event) => { if (event.originalEvent) fermer(); });
 
+  // Planète choisie dans la recherche (demande du propriétaire du 1er décembre 2026) : vol vers la vue de l'espace,
+  // nord en haut, où elle dépasse au-dessus de la Terre, puis sa bulle s'ouvre pour dire que c'est bien elle
+  window.addEventListener('montis:montrer-planete', ({ detail: { id } }) => {
+    fermer();
+    Promise.all([import('./planetes-calcul.js'), import('./terre-vue-calcul.js')]).then(([{ pointSousPlanete }, { vueLuneAuNord }]) => {
+      const vue = vueLuneAuNord(pointSousPlanete(id, new Date(instantEspace())), 12);
+      map.flyTo({ center: [vue.lng, vue.lat], zoom: Math.min(map.getZoom(), 1.4), bearing: 0, pitch: 0, duration: 3000, essential: true });
+      map.once('moveend', (event) => {
+        if (event.originalEvent) return;
+        // Le ciel se redessine aux images suivantes (lentes sur un petit téléphone) : on le guette deux secondes
+        let essais = 0;
+        const chercher = () => {
+          const point = ciel?.planetes().find((p) => p.id === id);
+          if (point) ouvrir(point.x, point.y, `planete:${id}`, ciel.planeteEn(point.x, point.y, 0));
+          else if ((essais += 1) < 10) setTimeout(chercher, 200);
+        };
+        setTimeout(chercher, 250);
+      });
+    });
+  });
+
   // ---------- Flèche de la Lune en mode espace (demande du propriétaire du 16 novembre 2026) ----------
   // Comme la flèche de la Terre sur la Lune : quand le ciel est là et que la Lune est hors de l'écran (ou
   // derrière la caméra), une petite Lune au bord de l'écran montre de quel côté elle est ; un appui va à

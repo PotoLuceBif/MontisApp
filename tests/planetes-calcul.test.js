@@ -57,3 +57,18 @@ describe('planètes du système solaire', () => {
     expect(planeteSous(points, 300, 300)).toBeNull();
   });
 });
+
+describe('point sous une planète', () => {
+  it('a la planète au zénith : latitude = déclinaison, longitude = ascension droite − temps sidéral', async () => {
+    const { pointSousPlanete, planeteVue } = await import('../src/planetes-calcul.js');
+    const { tempsSideral } = await import('../src/ciel-calcul.js');
+    const date = new Date(Date.UTC(2026, 11, 1, 20));
+    const p = pointSousPlanete('jupiter', date);
+    const v = planeteVue('jupiter', date);
+    expect(p.lat).toBeCloseTo(v.dec, 6);
+    const ecart = ((((p.lng - (v.ra - tempsSideral(date))) % 360) + 540) % 360) - 180;
+    expect(Math.abs(ecart)).toBeLessThan(1e-6);
+    expect(p.lng).toBeGreaterThanOrEqual(-180);
+    expect(p.lng).toBeLessThan(180);
+  });
+});
