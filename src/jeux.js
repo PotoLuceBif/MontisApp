@@ -12,6 +12,7 @@ import {
   DUREES_LISTE, LONGUEUR_COURTE, ZONES, cleRecord, formatChrono, index, indexCapitales, jumeau, meilleur, melanger, nomPays, paysDeZone,
   proposerChoix, reconnaitre, suggerer, distanceKm, distancePays, dansPays, seuilVille, SEUIL_PETIT_PAYS, noterErreur, lireErreur, trierFiches, priseAuVol, normaliser,
   densite, dureeListeErreurs, questionSeule, resumeFuseaux, zonesArchipel, dansArchipel, plusProcheDuFleuve,
+  partiesPrincipales, dessinSilhouette, paysAutour, questionsSurface, ordreSurface, deplacerSurSphere,
 } from './jeu-calcul.js';
 import { formatAltitude, formatDistance, formatSurface, imperial, nombre } from './unites.js';
 
@@ -33,6 +34,8 @@ const ICONES_MODES = {
   liste: '<circle cx="12" cy="13.5" r="7.5"/><path class="trait-c" d="M12 13.5V9.5M12 13.5l2.8 2"/><path d="M9.5 2.5h5M12 2.5V6M18.5 6.5l1.5-1.5"/>',
   fiches: '<path d="M12 6.5C10 5 7 4.5 3.5 5v13c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5c-3.5-.5-6.5 0-8.5 1.5Z"/><path d="M12 6.5v13"/><path class="plein-m" d="M15 5.6v5l1.5-1 1.5 1v-5.2c-1-.1-2 0-3 .2Z"/>',
   ou: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.4 3.6 5.2 3.6 8.5s-1.2 6.1-3.6 8.5c-2.4-2.4-3.6-5.2-3.6-8.5S9.6 5.9 12 3.5Z" opacity=".55"/><path class="plein-c" d="M15.5 13.5s3.2-2.8 3.2-5.5a3.2 3.2 0 1 0-6.4 0c0 2.7 3.2 5.5 3.2 5.5Z"/>',
+  forme: '<path class="plein-m" d="M7 5.5 11 4l2.5 2 3.5-.5 1.5 3-1 3 2 3-2.5 3.5-3.5-.5L11 20.5 8 19l.5-3.5L5.5 13l1-3.5Z"/><path d="M7 5.5 11 4l2.5 2 3.5-.5 1.5 3-1 3 2 3-2.5 3.5-3.5-.5L11 20.5 8 19l.5-3.5L5.5 13l1-3.5Z"/>',
+  surface: '<rect x="3.5" y="7.5" width="12" height="13" rx="2.5"/><rect class="trait-c" x="11" y="3.5" width="9.5" height="9.5" rx="2" stroke-dasharray="2.4 2"/>',
   fleuves: '<path d="M3 7c2.5 0 3.5 2 6 2s3.5-2 6-2 3.5 2 6 2"/><path class="trait-c" d="M3 12c2.5 0 3.5 2 6 2s3.5-2 6-2 3.5 2 6 2"/><path d="M3 17c2.5 0 3.5 2 6 2s3.5-2 6-2 3.5 2 6 2"/>',
   revision: '<path d="M4 12a8 8 0 0 1 13.7-5.6L20 8.5"/><path d="M20 3.5v5h-5"/><path d="M20 12a8 8 0 0 1-13.7 5.6L4 15.5"/><path d="M4 20.5v-5h5"/><circle class="plein-c" cx="12" cy="12" r="2"/>',
 };
@@ -41,6 +44,7 @@ const ICONE_LIVRE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.
 const CHEVRON_HAUT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg>';
 const CHEVRON_BAS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
 const ICONE_QUITTER = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+const ICONE_INDICE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.8.6 1.1 1.4 1.1 2.2h5c0-.8.3-1.6 1.1-2.2A6 6 0 0 0 12 3Z"/></svg>';
 const ICONE_VALIDER = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
 // « Je ne sais pas » : un bonhomme qui lève les épaules et les mains, paumes en l'air (comme 🤷)
 const ICONE_PASSER = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="6" r="2.6"/><path d="M9.2 11.2h5.6M9.6 11.2l.4 9.3M14.4 11.2l-.4 9.3"/><path d="M9.2 11.2 6.2 14 3.6 10.2M14.8 11.2l3 2.8 2.6-3.8"/><path d="M2.2 10.2h2.8M19 10.2h2.8"/></svg>';
@@ -52,6 +56,10 @@ const COUCHES_FLEUVES = ['jeu-fleuves-halo', 'jeu-fleuves-trait'];
 const SOURCE_FLEUVES_TOUS = 'jeu-fleuves-tous';
 const COUCHE_FLEUVES_TOUS = 'jeu-fleuves-tous';
 const RAYON_FLEUVE = 18;
+// Surface : les petits pays posés à vraie taille sur le plus grand, à la réponse (lot P.4c)
+const SOURCE_SURFACE = 'jeu-surface';
+const COUCHES_SURFACE = ['jeu-surface-fond', 'jeu-surface-trait'];
+const COULEUR_SURFACE = '#22d3ee';
 const SOURCE_OU = 'jeu-ou';
 const COUCHES_OU = ['jeu-ou-trait', 'jeu-ou-points', 'jeu-ou-distance'];
 const ZOOM_MAX_VILLES_PAYS = 7; // « Villes d'un pays » : assez près pour placer une ville
@@ -160,8 +168,8 @@ const ICO = {
   plein: '<circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/>',
   reel: '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16Z" fill="currentColor" stroke="none"/>',
 };
-const LEGENDES = { sens: 'question', sensCapitales: 'question', sensFleuves: 'question', cible: 'cible', cibleFleuves: 'cible', zone: 'zone', niveau: 'niveau', longueur: 'longueur', eclairage: 'eclairage' };
-const VALEURS = { sens: { drapeau: 'drapeau', pays: 'pays' }, sensCapitales: { pays: 'capitale', capitale: 'drapeau' }, sensFleuves: { ou: 'ville-pays', quel: 'choix' }, cibleFleuves: { monde: 'zone', pays: 'pays' } };
+const LEGENDES = { sens: 'question', sensCapitales: 'question', sensFleuves: 'question', sensSurface: 'question', cible: 'cible', cibleFleuves: 'cible', zone: 'zone', niveau: 'niveau', longueur: 'longueur', eclairage: 'eclairage' };
+const VALEURS = { sens: { drapeau: 'drapeau', pays: 'pays' }, sensCapitales: { pays: 'capitale', capitale: 'drapeau' }, sensFleuves: { ou: 'ville-pays', quel: 'choix' }, sensSurface: { deux: 'choix', cinq: 'longueur' }, cibleFleuves: { monde: 'zone', pays: 'pays' } };
 // Silhouette de chaque zone derrière son nom (demande du propriétaire du 25 novembre 2026) : les contours des pays de
 // la zone, à plat ; « Monde », le contour de la Terre
 const TERRE = '<circle cx="50" cy="30" r="27"/><ellipse cx="50" cy="30" rx="12" ry="27"/><path d="M23 30h54M27 16h46M27 44h46"/>';
@@ -256,12 +264,13 @@ export function creerJeux(map, { fermerMenu = () => {}, ouvrirMenu = () => {} } 
     longueur: 'courte',
     zone: 'europe',
     eclairage: 'plein',
+    sensSurface: 'deux',
     ...lire('jeux-choix', {}),
   };
   const records = () => lire('jeux-records', {});
 
   // Deux écrans : les cartes des jeux, puis les options du jeu choisi (demande du propriétaire du 17 novembre 2026)
-  const MODES = ['drapeaux', 'capitales', 'ou', 'fleuves', 'liste'];
+  const MODES = ['drapeaux', 'capitales', 'ou', 'fleuves', 'forme', 'surface', 'liste'];
   const panneau = document.createElement('div');
   panneau.className = 'jeux';
   panneau.innerHTML = `
@@ -362,6 +371,13 @@ export function creerJeux(map, { fermerMenu = () => {}, ouvrirMenu = () => {} } 
         <span class="jeux-legende" ${ti('jeux.pays-fleuves')}>${t('jeux.pays-fleuves')}</span>
         <select class="jeux-pays-fleuves"></select>
       </label>
+      <div class="jeux-reglage" data-pour="surface">
+        <span class="jeux-legende" ${ti('jeux.question')}>${t('jeux.question')}</span>
+        <div class="segments" data-choix="sensSurface" role="group" ${ta('aria-label', 'jeux.question')}>
+          <button type="button" data-valeur="deux" ${ti('jeux.sens-surface-deux')}>${t('jeux.sens-surface-deux')}</button>
+          <button type="button" data-valeur="cinq" ${ti('jeux.sens-surface-cinq')}>${t('jeux.sens-surface-cinq')}</button>
+        </div>
+      </div>
       <div class="jeux-reglage" data-pour="zone">
         <span class="jeux-legende" ${ti('jeux.zone')}>${t('jeux.zone')}</span>
         <div class="jeux-zones" data-choix="zone" role="group" ${ta('aria-label', 'jeux.zone')}>
@@ -413,6 +429,9 @@ export function creerJeux(map, { fermerMenu = () => {}, ouvrirMenu = () => {} } 
         zone: c.cibleFleuves === 'pays' ? c.paysFleuves : 'monde',
       };
     }
+    // Surface : dix questions, sans niveau (les deux sens sont ses niveaux : le plus grand de deux, ou cinq à ranger)
+    if (mode === 'surface') return { mode, sens: c.sensSurface, niveau: 'choix', longueur: 'courte', zone: c.zone };
+    if (mode === 'forme') return { mode, sens: 'forme', niveau: c.niveau, longueur: c.longueur, zone: c.zone };
     if (mode === 'ou') {
       // « Villes d'un pays » : la zone est le pays choisi
       return { mode, sens: c.cible, niveau: 'choix', longueur: c.longueur, zone: c.cible === 'ville-pays' ? c.paysVilles : c.zone };
@@ -428,6 +447,7 @@ export function creerJeux(map, { fermerMenu = () => {}, ouvrirMenu = () => {} } 
   const erreurs = () => lire('jeux-erreurs', []);
   const texteRecord = (record) => t('jeux.record', { bonnes: record.bonnes, total: record.total, duree: formatChrono(record.duree) });
   let nombres = null; // pays par zone, connus après le premier chargement
+  let nombresForme = null; // idem sans les très petits pays, trop petits pour une silhouette
   let ecran = 'accueil';
   let retourFiches = 'accueil';
 
@@ -556,18 +576,20 @@ export function creerJeux(map, { fermerMenu = () => {}, ouvrirMenu = () => {} } 
     $('[data-pour="fleuves"]').hidden = !jeuFleuves;
     $('[data-pour="fleuves-cible"]').hidden = !jeuFleuves;
     $('[data-pour="fleuves-pays"]').hidden = !fleuvesPays;
+    $('[data-pour="surface"]').hidden = mode !== 'surface';
     $('[data-pour="zone"]').hidden = villesPays || jeuFleuves;
-    $('[data-pour="questions"]').hidden = mode === 'liste';
-    $('[data-pour="niveau"]').hidden = mode === 'liste' || ou || niveauImpose(choix) || (jeuFleuves && choix.sensFleuves === 'ou');
+    $('[data-pour="questions"]').hidden = mode === 'liste' || mode === 'surface';
+    $('[data-pour="niveau"]').hidden = mode === 'liste' || mode === 'surface' || ou || niveauImpose(choix) || (jeuFleuves && choix.sensFleuves === 'ou');
     // Réviser avant de jouer ouvre les fiches des pays : rien à voir avec les fleuves
     $('.jeux-reviser-avant').hidden = jeuFleuves;
-    $('.jeux-aide-mode').textContent = t(ou ? `jeux.aide-ou-${choix.cible}` : jeuFleuves ? `jeux.aide-fleuves-${choix.sensFleuves}` : `jeux.aide-${mode}`, {
+    $('.jeux-aide-mode').textContent = t(ou ? `jeux.aide-ou-${choix.cible}` : jeuFleuves ? `jeux.aide-fleuves-${choix.sensFleuves}` : mode === 'surface' ? `jeux.aide-surface-${choix.sensSurface}` : `jeux.aide-${mode}`, {
       duree: formatChrono(DUREES_LISTE[choix.zone]),
     });
     // Nombre de pays par zone, ou de villes pour « Villes »
     const compte = (zone) => {
       if (!nombres) return null;
       if (ou && choix.cible === 'villes') return villesDeZone(zone).length;
+      if (mode === 'forme' || mode === 'surface') return nombresForme[zone];
       return nombres[zone];
     };
     panneau.querySelectorAll('.jeux-zones small').forEach((petit) => {
@@ -658,6 +680,7 @@ export function creerJeux(map, { fermerMenu = () => {}, ouvrirMenu = () => {} } 
     const [brut, villes, { fiches, anecdotes }] = await Promise.all([chargerPays(), chargerVilles(), chargerFiches()]);
     const pays = brut.features.map((f) => f.properties);
     nombres = Object.fromEntries(ZONES.map((zone) => [zone, paysDeZone(pays, zone).length]));
+    nombresForme = Object.fromEntries(ZONES.map((zone) => [zone, paysDeZone(pays.filter((p) => !p.petit), zone).length]));
     const points = {
       type: 'FeatureCollection',
       features: pays.filter((p) => p.petit).map((p) => ({ type: 'Feature', properties: { code: p.code }, geometry: { type: 'Point', coordinates: p.centre } })),
@@ -979,8 +1002,30 @@ export function creerJeux(map, { fermerMenu = () => {}, ouvrirMenu = () => {} } 
         paint: { 'line-color': couleur, 'line-width': ['case', question, 3.5, 2.5] },
       });
     },
+    // Surface : `petits` posés à vraie taille sur `grand` (contours déplacés sur la sphère) ; [] les retire
+    superposer(petits, grand = null) {
+      const centre = (code) => donnees.parCode.get(code).centre;
+      const donneesSurface = {
+        type: 'FeatureCollection',
+        features: petits.map((code) => ({
+          type: 'Feature',
+          properties: { code },
+          geometry: { type: 'MultiPolygon', coordinates: deplacerSurSphere(partiesPrincipales(code, donnees.geometries.get(code)), centre(code), centre(grand)) },
+        })),
+      };
+      const source = map.getSource(SOURCE_SURFACE);
+      if (source) {
+        source.setData(donneesSurface);
+        return;
+      }
+      if (!petits.length) return;
+      map.addSource(SOURCE_SURFACE, { type: 'geojson', data: donneesSurface });
+      map.addLayer({ id: COUCHES_SURFACE[0], type: 'fill', source: SOURCE_SURFACE, paint: { 'fill-color': COULEUR_SURFACE, 'fill-opacity': 0.22 } });
+      map.addLayer({ id: COUCHES_SURFACE[1], type: 'line', source: SOURCE_SURFACE, paint: { 'line-color': COULEUR_SURFACE, 'line-width': 2, 'line-dasharray': [2, 1.2] } });
+    },
     toutEffacer() {
       this.sommet(null);
+      if (map.getSource(SOURCE_SURFACE)) this.superposer([]);
       if (map.getSource(SOURCE_FLEUVES)) this.fleuves([]);
       for (const code of this.etats.keys()) {
         for (const source of [SOURCE, SOURCE_POINTS]) map.setFeatureState({ source, id: code }, { etat: null });
@@ -1138,8 +1183,8 @@ export function creerJeux(map, { fermerMenu = () => {}, ouvrirMenu = () => {} } 
     },
     retirer() {
       this.toutEffacer();
-      [...COUCHES, ...COUCHES_CAPITALE, ...COUCHES_OU, ...COUCHES_FLEUVES, COUCHE_FLEUVES_TOUS].forEach((id) => map.getLayer(id) && map.removeLayer(id));
-      [SOURCE, SOURCE_POINTS, SOURCE_CAPITALE, SOURCE_OU, SOURCE_FLEUVES, SOURCE_FLEUVES_TOUS].forEach((id) => map.getSource(id) && map.removeSource(id));
+      [...COUCHES, ...COUCHES_CAPITALE, ...COUCHES_OU, ...COUCHES_FLEUVES, COUCHE_FLEUVES_TOUS, ...COUCHES_SURFACE].forEach((id) => map.getLayer(id) && map.removeLayer(id));
+      [SOURCE, SOURCE_POINTS, SOURCE_CAPITALE, SOURCE_OU, SOURCE_FLEUVES, SOURCE_FLEUVES_TOUS, SOURCE_SURFACE].forEach((id) => map.getSource(id) && map.removeSource(id));
       map.getCanvas().style.cursor = '';
       this.survol = null;
       map.off('styledata', this.surStyle);
@@ -1418,6 +1463,12 @@ export function creerJeux(map, { fermerMenu = () => {}, ouvrirMenu = () => {} } 
   const avecCle = (q) => ({ ...q, cle: `${TYPE_ERREUR[q.type]}:${q.type === 'ou-ville' ? q.ville : q.code}` });
   // Nom d'un pays avec son petit drapeau, là où le drapeau ne donne pas la réponse
   const paysAvecDrapeau = (code) => mini(code, lesNoms().nom(code));
+  // Silhouette d'un pays (Forme) : seule, ou avec les pays autour en gris (indice), dans le même angle
+  const silhouetteHtml = (code, { angle = 0, voisins = false } = {}) => {
+    const autour = voisins ? paysAutour(code, donnees.pays, 1.2).map((c) => donnees.geometries.get(c)) : [];
+    const s = dessinSilhouette(partiesPrincipales(code, donnees.geometries.get(code)), { angle, voisins: autour, recul: voisins ? 2.6 : 1 });
+    return `<svg viewBox="${s.vue}" role="img" aria-label="${t('jeux.silhouette')}">${s.voisins.map((d) => `<path class="voisin" d="${d}"/>`).join('')}<path class="pays" d="${s.chemin}"/></svg>`;
+  };
 
   function construireQuestions(reglage) {
     const { mode, zone, sens, longueur } = reglage;
@@ -1436,6 +1487,21 @@ export function creerJeux(map, { fermerMenu = () => {}, ouvrirMenu = () => {} } 
       const ids = parPays ? fleuves.parPays[zone] ?? [] : fleuves.monde;
       const typeFleuve = sens === 'ou' ? 'ou-fleuve' : 'fleuve';
       return couper(melanger(ids)).map((id) => ({ type: typeFleuve, fleuve: id, code: parPays ? zone : null, parPays, cle: `fleuve:${id}` }));
+    }
+    if (mode === 'forme') {
+      // Les très petits pays (micro-États, atolls) ne font qu'un point : pas de silhouette. En expert, tournée.
+      const jouables = paysDeZone(donnees.pays.filter((p) => !p.petit), zone);
+      const angle = () => (reglage.niveau === 'expert' ? 30 + Math.round(Math.random() * 300) : 0);
+      return couper(melanger(jouables)).map((code) => ({ type: 'forme', code, angle: angle(), cle: `forme:${code}` }));
+    }
+    if (mode === 'surface') {
+      const cinq = sens === 'cinq';
+      const superficie = (code) => donnees.parCode.get(code).superficie;
+      // Sans les très petits pays : posés sur un autre, ils ne se verraient pas
+      const pays = paysDeZone(donnees.pays.filter((p) => !p.petit), zone).map((code) => ({ code, superficie: superficie(code) }));
+      return questionsSurface(pays, LONGUEUR_COURTE, { taille: cinq ? 5 : 2 }).map((codes) => ({
+        type: cinq ? 'surface-rang' : 'surface', codes, code: ordreSurface(codes, superficie).at(-1), cle: `surface:${codes.join('-')}`,
+      }));
     }
     const type = typeDe(reglage);
     if (type === 'ou-ville') {
@@ -1681,6 +1747,10 @@ export function creerJeux(map, { fermerMenu = () => {}, ouvrirMenu = () => {} } 
         this.questionFleuve(q, { garderClavier });
         return;
       }
+      if (type === 'surface' || type === 'surface-rang') {
+        this.questionSurface(q);
+        return;
+      }
       if (type === 'ou-pays' || type === 'ou-ville') {
         // Le drapeau du pays n'aide pas à le placer ; pour une ville du monde, il dit son pays (indice voulu)
         const cible = type === 'ou-ville' ? `${q.parPays ? '' : `<img src="${drapeau(code)}" alt="" draggable="false">`}${nomVille(q.ville)}` : `<img src="${drapeau(code)}" alt="" draggable="false">${nom(code)}`;
@@ -1708,6 +1778,8 @@ export function creerJeux(map, { fermerMenu = () => {}, ouvrirMenu = () => {} } 
         poserQuestion(t('jeux.consigne-pays'), t('jeux.court-drapeau-pays'), '');
       } else if (type === 'drapeau') {
         poserQuestion(t('jeux.consigne-drapeau'), t('jeux.court-pays'), `<img class="jeux-drapeau" src="${drapeau(code)}" alt="${t('jeux.drapeau-mystere')}" draggable="false">`);
+      } else if (type === 'forme') {
+        poserQuestion(t('jeux.consigne-forme'), t('jeux.court-pays'), '');
       } else if (chercheCapitale) {
         poserQuestion(t('jeux.consigne-capitale'), t('jeux.court-capitale'), `<b><img src="${drapeau(code)}" alt="" draggable="false">${nom(code)}</b>`);
       } else {
@@ -1726,10 +1798,35 @@ export function creerJeux(map, { fermerMenu = () => {}, ouvrirMenu = () => {} } 
               ${boutonPasser()}
             </form>`
           : `<div class="jeux-choix">${choix.map((c) => `<button type="button" data-code="${c}">${libelle(c)}</button>`).join('')}</div>`;
+      // Forme : la silhouette au-dessus des réponses, avec son indice (la région, puis les voisins)
+      const forme = type === 'forme'
+        ? `<div class="jeux-forme">${silhouetteHtml(code, { angle: q.angle })}
+            <button type="button" class="jeux-indice">${ICONE_INDICE}<span>${t('jeux.indice')}</span></button>
+            <p class="note jeux-indice-texte" hidden></p>
+          </div>`
+        : '';
       jeu.corps.innerHTML = `
+        ${forme}
         ${reponses}
         <div class="jeux-retour" aria-live="polite"></div>
       `;
+      if (type === 'forme') {
+        let indices = 0;
+        const bouton = $('.jeux-indice', jeu.corps);
+        bouton.addEventListener('click', () => {
+          indices += 1;
+          if (indices === 1) {
+            const texte = $('.jeux-indice-texte', jeu.corps);
+            texte.textContent = t('jeux.indice-region', { region: t(`jeux.region-${donnees.parCode.get(code).region}`) });
+            texte.hidden = false;
+            $('span', bouton).textContent = t('jeux.indice-voisins');
+            return;
+          }
+          // Le dessin recule et montre les pays autour, en gris
+          $('.jeux-forme svg', jeu.corps).outerHTML = silhouetteHtml(code, { angle: q.angle, voisins: true });
+          bouton.remove();
+        });
+      }
       if (type === 'drapeau-pays' || type === 'capitale') {
         // Le pays de la question s'allume ; après le dessin du panneau, dont la hauteur décide de la marge
         globe.marquer(code, 'question');
@@ -1794,7 +1891,8 @@ export function creerJeux(map, { fermerMenu = () => {}, ouvrirMenu = () => {} } 
         p.courant = { position: donnees.parCode.get(code).capitale.position, nom: capitale(code), juste };
         p.lieux.push(p.courant);
       }
-      if (type === 'drapeau' || type === 'capitale-pays') globe.allerA(parJumeau ? reponse : code);
+      if (type === 'drapeau' || type === 'capitale-pays' || type === 'forme') globe.allerA(parJumeau ? reponse : code);
+      $('.jeux-indice', jeu.corps)?.remove();
       jeu.corps.querySelectorAll('.jeux-choix button, .jeux-suggestions button').forEach((bouton) => {
         bouton.disabled = true;
         if (bouton.dataset.code === code) bouton.classList.add('juste');
@@ -1888,10 +1986,11 @@ export function creerJeux(map, { fermerMenu = () => {}, ouvrirMenu = () => {} } 
         p.serie = 0;
         p.ratees.push({ ...q, ...p.reponseDonnee });
       }
-      // Les fleuves n'entrent pas (encore) dans « Révise tes erreurs »
+      // Les fleuves, formes et surfaces n'entrent pas (encore) dans « Révise tes erreurs »
       const fleuve = q.type === 'ou-fleuve' || q.type === 'fleuve';
-      if (!fleuve) ecrire('jeux-erreurs', noterErreur(erreurs(), q.cle, juste));
-      if (q.type !== 'ou-ville' && !fleuve) p.paysRepondus.set(q.code, juste);
+      const surface = q.type === 'surface' || q.type === 'surface-rang';
+      if (!fleuve && !surface && q.type !== 'forme') ecrire('jeux-erreurs', noterErreur(erreurs(), q.cle, juste));
+      if (q.type !== 'ou-ville' && !fleuve && !surface) p.paysRepondus.set(q.code, juste);
       this.afficherLieux(p.courant);
       jeu.corps.querySelectorAll('.jeux-passer').forEach((el) => el.remove());
       jeu.corps.querySelectorAll('.jeux-ou-aide').forEach((el) => el.remove());
@@ -1918,6 +2017,87 @@ export function creerJeux(map, { fermerMenu = () => {}, ouvrirMenu = () => {} } 
       };
       if (q.type?.startsWith('ou')) setTimeout(suite, ATTENTE_OU);
       else suite();
+    },
+
+    // ----- Surface : le plus grand de deux pays, ou cinq pays à ranger du plus petit au plus grand -----
+    ordreSurface(q) {
+      const superficie = (c) => donnees.parCode.get(c).superficie;
+      return { superficie, bon: ordreSurface(q.codes, superficie) };
+    },
+    questionSurface(q) {
+      const p = this.en;
+      const rang = q.type === 'surface-rang';
+      const consigne = t(rang ? 'jeux.consigne-surface-rang' : 'jeux.consigne-surface');
+      poserQuestion(consigne, t(rang ? 'jeux.court-surface-rang' : 'jeux.court-surface'), '');
+      jeu.corps.innerHTML = `
+        <div class="jeux-choix jeux-choix-surface${rang ? ' rang' : ''}">
+          ${q.codes.map((c) => `<button type="button" data-code="${c}"><span class="jeux-rang" aria-hidden="true"></span>${paysAvecDrapeau(c)}<small class="jeux-surface-km"></small></button>`).join('')}
+        </div>
+        ${rang ? `<p class="note jeux-surface-aide">${t('jeux.surface-rang-aide')}</p>` : ''}
+        <div class="jeux-retour" aria-live="polite"></div>
+      `;
+      const ordre = [];
+      const boutons = [...jeu.corps.querySelectorAll('.jeux-choix-surface button')];
+      const majRangs = () => boutons.forEach((b) => {
+        const i = ordre.indexOf(b.dataset.code);
+        $('.jeux-rang', b).textContent = i < 0 ? '' : String(i + 1);
+        b.classList.toggle('range', i >= 0);
+      });
+      boutons.forEach((bouton) => bouton.addEventListener('click', () => {
+        if (p.repondu) return;
+        if (!rang) {
+          this.repondreSurface(bouton.dataset.code);
+          return;
+        }
+        // Un pays touché prend le rang suivant ; retouché, il quitte l'ordre avec ceux d'après
+        const i = ordre.indexOf(bouton.dataset.code);
+        if (i >= 0) ordre.splice(i);
+        else ordre.push(bouton.dataset.code);
+        majRangs();
+        if (ordre.length === q.codes.length) this.repondreSurface([...ordre]);
+      }));
+    },
+    // Réponse de Surface : les surfaces sur les boutons, le plus grand en vert, les autres posés dessus sur le globe
+    repondreSurface(reponse) {
+      const p = this.en;
+      if (!p || p.repondu) return;
+      const q = p.questions[p.indice];
+      const { superficie, bon } = this.ordreSurface(q);
+      const grand = bon.at(-1);
+      const rang = q.type === 'surface-rang';
+      const juste = rang ? reponse.join() === bon.join() : reponse === grand;
+      jeu.corps.querySelectorAll('.jeux-choix-surface button').forEach((bouton) => {
+        const c = bouton.dataset.code;
+        bouton.disabled = true;
+        $('.jeux-surface-km', bouton).textContent = formatSuperficie(superficie(c));
+        if (rang) {
+          $('.jeux-rang', bouton).textContent = String(bon.indexOf(c) + 1);
+          bouton.classList.add(reponse.indexOf(c) === bon.indexOf(c) ? 'juste' : 'faux');
+        } else if (c === grand) bouton.classList.add('juste');
+        else bouton.classList.add('faux');
+      });
+      this.montrerSurface(q, rang || juste ? null : reponse);
+      p.reponseDonnee = { reponse };
+      let texte;
+      if (rang) {
+        const ordre = bon.map((c) => paysAvecDrapeau(c)).join(' < ');
+        texte = t(juste ? 'jeux.surface-rang-juste' : 'jeux.surface-rang-rate', { ordre });
+      } else {
+        const petit = bon[0];
+        const fois = nombre(superficie(grand) / superficie(petit), 1);
+        texte = t(juste ? 'jeux.surface-juste' : 'jeux.surface-rate', { grand: paysAvecDrapeau(grand), petit: paysAvecDrapeau(petit), fois });
+      }
+      this.conclure(juste, texte);
+    },
+    // Le plus grand en vert (le pays répondu à tort en rouge), les autres posés dessus à vraie taille ; la caméra y va
+    montrerSurface(q, faux = null) {
+      const { bon } = this.ordreSurface(q);
+      const grand = bon.at(-1);
+      for (const [c, etat] of globe.etats) if (etat !== 'question' && !this.en.paysRepondus.has(c)) globe.marquer(c, null);
+      globe.marquer(grand, 'trouve');
+      if (faux) globe.marquer(faux, 'rate', { eclat: false });
+      globe.superposer(bon.slice(0, -1), grand);
+      globe.allerA(grand, 5);
     },
 
     // ----- Fleuves : toucher le fleuve nommé, ou nommer le fleuve allumé -----
@@ -2316,6 +2496,7 @@ export function creerJeux(map, { fermerMenu = () => {}, ouvrirMenu = () => {} } 
       const jeuFleuves = mode === 'fleuves';
       const libelleManque = (q) => {
         if (q.type === 'ou-fleuve' || q.type === 'fleuve') return lesFleuves().nom(q.fleuve);
+        if (q.type === 'surface' || q.type === 'surface-rang') return q.codes.map(paysAvecDrapeau).join(' · ');
         if (q.type === 'ou-ville') return `<img src="${drapeau(q.code)}" alt="">${nomVille(q.ville)}`;
         if (q.type === 'capitale' || q.type === 'capitale-pays') return `${paysAvecDrapeau(q.code)} · ${capitale(q.code)}`;
         return paysAvecDrapeau(q.code);
@@ -2417,6 +2598,14 @@ export function creerJeux(map, { fermerMenu = () => {}, ouvrirMenu = () => {} } 
           const autres = reponse !== null && reponse !== undefined ? coinsFleuve(reponse) : [];
           globe.cadrerPoints(sudOuest, nordEst, q.parPays ? 7 : 5.5, autres);
         }
+      } else if (type === 'surface' || type === 'surface-rang') {
+        const { superficie, bon } = this.ordreSurface(q);
+        const avecSurface = (c) => `${paysAvecDrapeau(c)} <small>${formatSuperficie(superficie(c))}</small>`;
+        tete = `<p class="jeux-consigne">${t(type === 'surface' ? 'jeux.consigne-surface' : 'jeux.consigne-surface-rang')}</p>`;
+        const donnee = type === 'surface' ? (reponse ? barrer(avecSurface(reponse)) : passee) : barrer(reponse.map(paysAvecDrapeau).join(' < '));
+        const bonne = type === 'surface' ? avecSurface(code) : bon.map(avecSurface).join('<br>');
+        lignes = ligne('jeux.ta-reponse', donnee, 'faux') + ligne('jeux.bonne-reponse', bonne, 'juste');
+        this.montrerSurface(q);
       } else if (type === 'ou-pays' || type === 'ou-ville') {
         const cible = type === 'ou-ville' ? ville(q.ville).position : donnees.parCode.get(code).centre;
         const distance = q.point ? formatDistance(Math.round(q.distance) * 1000) : null;
@@ -2435,8 +2624,8 @@ export function creerJeux(map, { fermerMenu = () => {}, ouvrirMenu = () => {} } 
       } else {
         // Drapeaux et capitales : la réponse donnée barrée, la bonne ; les deux pays sur la carte
         const capitales = type === 'capitale' || type === 'capitale-pays';
-        if (type === 'drapeau') {
-          tete = `<img class="jeux-drapeau jeux-drapeau-revue" src="${drapeau(code)}" alt="">`;
+        if (type === 'drapeau' || type === 'forme') {
+          tete = type === 'forme' ? `<div class="jeux-forme">${silhouetteHtml(code)}</div>` : `<img class="jeux-drapeau jeux-drapeau-revue" src="${drapeau(code)}" alt="">`;
           lignes = ligne('jeux.ta-reponse', reponse ? barrer(paysAvecDrapeau(reponse)) : passee, 'faux') + ligne('jeux.bonne-reponse', paysAvecDrapeau(code), 'juste');
         } else if (type === 'drapeau-pays') {
           tete = `<p class="jeux-consigne">${t('jeux.consigne-pays')}</p><p class="jeux-capitale">${nom(code)}</p>`;

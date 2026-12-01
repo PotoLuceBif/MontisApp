@@ -4061,6 +4061,32 @@ body.sur-la-lune .lune-visite .lune-visite-panneau.bf { display: grid !important
 .jeux-choix button:disabled, .jeux-suggestions button:disabled { cursor: default; opacity: 0.55; }
 .jeux-choix button.juste, .jeux-suggestions button.juste { border-color: #3ddc97; background: rgba(61, 220, 151, 0.2); opacity: 1; }
 .jeux-choix button.faux, .jeux-suggestions button.faux { border-color: #ff5c7a; background: rgba(255, 92, 122, 0.2); opacity: 1; }
+/* Forme (lot P.4c) : la silhouette au-dessus des réponses, son indice dessous */
+.jeux-forme { display: grid; justify-items: center; gap: 6px; margin-bottom: 10px; }
+.jeux-forme svg { width: min(100%, 180px); height: 150px; }
+.jeux-forme .pays { fill: #c9b6ff; fill-rule: evenodd; stroke: #ffffff; stroke-width: 0.6; vector-effect: non-scaling-stroke; }
+.jeux-forme .voisin { fill: rgba(255, 255, 255, 0.1); stroke: rgba(255, 255, 255, 0.35); stroke-width: 0.8; vector-effect: non-scaling-stroke; }
+.jeux-indice {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px; border: 1px solid var(--bord); border-radius: 999px;
+  background: transparent; color: var(--texte-2); font: 650 13px/1 var(--police); cursor: pointer;
+}
+.jeux-indice:hover { color: var(--texte); background: var(--survol); }
+.jeux-indice svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.jeux-indice-texte { margin: 0; text-align: center; }
+/* Surface : un pays par bouton, son rang (à ranger) et sa surface (à la réponse) */
+.jeux-choix-surface button { display: grid; justify-items: center; gap: 4px; }
+.jeux-choix-surface.rang { grid-template-columns: minmax(0, 1fr); }
+.jeux-choix-surface.rang button { grid-template-columns: 26px minmax(0, 1fr) auto; justify-items: start; align-items: center; text-align: left; }
+.jeux-rang:empty { visibility: hidden; }
+.jeux-choix-surface:not(.rang) .jeux-rang { display: none; }
+.jeux-rang {
+  display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%;
+  background: var(--accent); color: var(--accent-texte); font: 800 13px/1 var(--police);
+}
+.jeux-choix-surface button.range { border-color: var(--accent); }
+.jeux-surface-km { color: var(--texte-2); font-size: 12px; font-weight: 600; }
+.jeux-surface-km:empty { display: none; }
+.jeux-surface-aide { margin: 6px 0 0; text-align: center; }
 .jeux-saisie { display: flex; gap: 6px; }
 .jeux-saisie input {
   flex: 1; min-width: 0; min-height: 46px; padding: 0 12px; border: 1px solid var(--bord); border-radius: 10px;

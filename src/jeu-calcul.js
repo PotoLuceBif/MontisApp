@@ -427,3 +427,153 @@ export function plusProcheDuFleuve(point, lignes) {
   return { position, distance: distanceKm(point, position) };
 }
 
+
+// ---------- Forme et Surface (lot P.4c, 1er décembre 2026) ----------
+const sansAntimeridien = (lng, lng0) => ((((lng - lng0) % 360) + 540) % 360) - 180 + lng0;
+const polygones = (coords) => (typeof coords[0][0][0] === 'number' ? [coords] : coords);
+
+// Aire (km²) et centre d'un anneau, dans un plan local autour de son premier point
+function aireAnneau(anneau) {
+  const [lng0, lat0] = anneau[0];
+  const k = Math.cos((lat0 * Math.PI) / 180) * (Math.PI / 180) * RAYON_TERRE;
+  const m = (Math.PI / 180) * RAYON_TERRE;
+  let aire = 0;
+  let cx = 0;
+  let cy = 0;
+  for (let i = 0; i < anneau.length - 1; i += 1) {
+    const x1 = (sansAntimeridien(anneau[i][0], lng0) - lng0) * k;
+    const y1 = anneau[i][1] * m;
+    const x2 = (sansAntimeridien(anneau[i + 1][0], lng0) - lng0) * k;
+    const y2 = anneau[i + 1][1] * m;
+    const c = x1 * y2 - x2 * y1;
+    aire += c;
+    cx += (x1 + x2) * c;
+    cy += (y1 + y2) * c;
+  }
+  if (!aire) return { aire: 0, centre: anneau[0] };
+  return { aire: Math.abs(aire / 2), centre: [lng0 + cx / (3 * aire) / k, cy / (3 * aire) / m] };
+}
+
+// Les parties d'un pays qu'on reconnaît : la plus grande, les îles proches (moins de 0,8 fois sa taille), et les grandes
+// parties (au moins 15 % de sa surface) à moins de 1,5 fois sa taille, jamais au-delà de 2 500 km ; un archipel garde
+// tout. Sans ça, le Portugal venait avec les Açores, l'Espagne avec les Canaries, les États-Unis avec Hawaï : le pays
+// se réduisait à un point. La Malaisie garde ses deux moitiés.
+export const ECART_PARTIES = 2500; // km
+export function partiesPrincipales(code, multipolygone) {
+  const parties = polygones(multipolygone).map((polygone) => {
+    const lngs = polygone[0].map(([x]) => sansAntimeridien(x, polygone[0][0][0]));
+    const lats = polygone[0].map(([, y]) => y);
+    const taille = distanceKm([Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]);
+    return { polygone, taille, ...aireAnneau(polygone[0]) };
+  });
+  if (ARCHIPELS.has(code) || parties.length < 2) return parties.map((p) => p.polygone);
+  const grande = parties.reduce((a, b) => (b.aire > a.aire ? b : a));
+  const garder = (p) => {
+    if (p === grande) return true;
+    const d = distanceKm(p.centre, grande.centre);
+    if (d > ECART_PARTIES) return false;
+    return d <= 0.8 * grande.taille || (p.aire >= 0.15 * grande.aire && d <= 1.5 * grande.taille);
+  };
+  return parties.filter(garder).map((p) => p.polygone);
+}
+
+// Silhouette d'un pays pour un SVG : plan local centré sur le pays (en km), tournée de `angle` degrés, cadrée au plus
+// juste (marge de 12 %) ; `voisins` (contours d'autres pays) se dessinent dans le même plan, et le cadre s'élargit de
+// `recul` fois autour du pays. Rend { vue: 'x y l h', chemin, voisins: [chemins] }
+export function dessinSilhouette(parties, { angle = 0, voisins = [], recul = 1 } = {}) {
+  const points = parties.flatMap((p) => p[0]);
+  const lng0 = points[0][0];
+  const lngs = points.map(([x]) => sansAntimeridien(x, lng0));
+  const lats = points.map(([, y]) => y);
+  const centre = [(Math.min(...lngs) + Math.max(...lngs)) / 2, (Math.min(...lats) + Math.max(...lats)) / 2];
+  const k = Math.cos((centre[1] * Math.PI) / 180) * (Math.PI / 180) * RAYON_TERRE;
+  const m = (Math.PI / 180) * RAYON_TERRE;
+  const a = (angle * Math.PI) / 180;
+  const [ca, sa] = [Math.cos(a), Math.sin(a)];
+  const projeter = ([lng, lat]) => {
+    const x = (sansAntimeridien(lng, centre[0]) - centre[0]) * k;
+    const y = -(lat - centre[1]) * m;
+    return [x * ca - y * sa, x * sa + y * ca];
+  };
+  const nombre = (v) => v.toFixed(1);
+  const chemin = (polys) => polys.map((polygone) => polygone.map((anneau) => `M${anneau.map((p) => projeter(p).map(nombre).join(' ')).join('L')}Z`).join('')).join('');
+  const projetes = parties.flatMap((p) => p[0].map(projeter));
+  const xs = projetes.map(([x]) => x);
+  const ys = projetes.map(([, y]) => y);
+  const [cx, cy] = [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2];
+  const cote = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys), 1) * 1.12 * recul;
+  return {
+    vue: [cx - cote / 2, cy - cote / 2, cote, cote].map(nombre).join(' '),
+    chemin: chemin(parties),
+    voisins: voisins.map((v) => chemin(polygones(v))),
+  };
+}
+
+// Pays voisins pour l'indice : ceux dont l'emprise touche celle du pays, élargie de `marge` fois sa taille
+export function paysAutour(code, pays, marge = 0.6) {
+  const cible = pays.find((p) => p.code === code);
+  const [o, s, e, n] = cible.emprise;
+  const [dx, dy] = [(e - o) * marge, (n - s) * marge];
+  return pays.filter((p) => p.code !== code && p.emprise[0] < e + dx && p.emprise[2] > o - dx && p.emprise[1] < n + dy && p.emprise[3] > s - dy).map((p) => p.code);
+}
+
+// Questions de Surface : `taille` pays par question (2 : le plus grand ; 5 : à ranger), chacun une fois par partie.
+// Jamais deux surfaces trop proches (moins de 12 % d'écart : la question deviendrait une loterie) ; à deux, pas plus
+// de quatre fois d'écart, sinon la réponse saute aux yeux. pays : [{ code, superficie }]
+export const ECART_SURFACE_MIN = 1.12;
+export const ECART_SURFACE_MAX = 4;
+const rapport = (a, b) => Math.max(a.superficie, b.superficie) / Math.min(a.superficie, b.superficie);
+export function questionsSurface(pays, nombre, { taille = 2, aleatoire = Math.random } = {}) {
+  const restants = melanger(pays, aleatoire);
+  const questions = [];
+  while (questions.length < nombre && restants.length >= taille) {
+    const groupe = [restants.shift()];
+    for (let i = 0; i < restants.length && groupe.length < taille; i += 1) {
+      const p = restants[i];
+      const tropLoin = taille === 2 && rapport(groupe[0], p) > ECART_SURFACE_MAX;
+      if (!tropLoin && groupe.every((g) => rapport(g, p) >= ECART_SURFACE_MIN)) {
+        groupe.push(p);
+        restants.splice(i, 1);
+        i -= 1;
+      }
+    }
+    if (groupe.length === taille) questions.push(groupe.map((p) => p.code));
+  }
+  return questions;
+}
+
+// Les codes du plus petit au plus grand
+export const ordreSurface = (codes, superficie) => [...codes].sort((a, b) => superficie(a) - superficie(b));
+
+// Déplace un contour sur la sphère, de `de` vers `vers` ([lng, lat]), à sa vraie taille : rotation autour de l'axe
+// perpendiculaire aux deux points (le Groenland posé sur l'Afrique garde sa surface, pas sa taille de Mercator)
+export function deplacerSurSphere(multipolygone, de, vers) {
+  const vecteur = ([lng, lat]) => {
+    const [l, p] = [(lng * Math.PI) / 180, (lat * Math.PI) / 180];
+    return [Math.cos(p) * Math.cos(l), Math.cos(p) * Math.sin(l), Math.sin(p)];
+  };
+  const a = vecteur(de);
+  const b = vecteur(vers);
+  let axe = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const sin = Math.hypot(...axe);
+  const cos = a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  if (sin < 1e-12) return polygones(multipolygone);
+  axe = axe.map((v) => v / sin);
+  const tourner = (point) => {
+    const v = vecteur(point);
+    const croix = [axe[1] * v[2] - axe[2] * v[1], axe[2] * v[0] - axe[0] * v[2], axe[0] * v[1] - axe[1] * v[0]];
+    const scal = axe[0] * v[0] + axe[1] * v[1] + axe[2] * v[2];
+    const r = [0, 1, 2].map((i) => v[i] * cos + croix[i] * sin + axe[i] * scal * (1 - cos));
+    return [(Math.atan2(r[1], r[0]) * 180) / Math.PI, (Math.asin(Math.max(-1, Math.min(1, r[2]))) * 180) / Math.PI];
+  };
+  // Longitudes d'un seul tenant dans chaque anneau, pour que MapLibre ne trace pas un trait autour du monde
+  return polygones(multipolygone).map((polygone) => polygone.map((anneau) => {
+    let precedent = null;
+    return anneau.map((point) => {
+      const [lng, lat] = tourner(point);
+      const suivi = precedent === null ? lng : sansAntimeridien(lng, precedent);
+      precedent = suivi;
+      return [suivi, lat];
+    });
+  }));
+}
