@@ -330,6 +330,8 @@ export function initMenu(map) {
     {
       // Toujours disponible : s'ouvre par-dessus l'activité sans l'arrêter
       id: 'traces',
+      // En tuiles, une rubrique ouverte à la fois, comme Préparer (1er décembre 2026)
+      uneSection: true,
       titre: 'menu.traces',
       icone: 'sorties',
       aide: 'menu.aide-traces',
@@ -384,6 +386,13 @@ export function initMenu(map) {
     {
       id: 'carte',
       onglet: true,
+      // Rubriques en tuiles en tête du panneau, une seule ouverte dessous (demande du propriétaire du 1er décembre
+      // 2026 : l'accordéon de l'ancien menu) ; replier une rubrique n'éteint rien sur la carte
+      uneSection: true,
+      surOuverture: () => {
+        const etats = etatsParCategorie.get('carte');
+        if (etats && !etats.some((e) => e.actif)) demarrer(etats[0]);
+      },
       titre: 'menu.carte',
       icone: 'carte',
       aide: 'menu.aide-carte',
