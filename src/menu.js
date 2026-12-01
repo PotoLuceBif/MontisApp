@@ -961,6 +961,18 @@ export function initMenu(map) {
     },
   };
   creerBande('traces', ongletTraces, [trace('sorties'), trace('parcours'), creerParcours]);
+  // La même action en troisième tuile du panneau Traces, à côté de Sorties et Parcours (demande du propriétaire
+  // du 1er décembre 2026)
+  const vueTraces = document.getElementById('menu-vue-traces');
+  if (vueTraces) {
+    const tuile = document.createElement('button');
+    tuile.type = 'button';
+    tuile.className = 'menu-ligne traces-creer';
+    tuile.innerHTML = `${creerIconeMenu('creer-parcours')}<span></span>`;
+    poser(tuile.querySelector('span'), 'bande.creer');
+    tuile.addEventListener('click', creerParcours.action);
+    vueTraces.appendChild(tuile);
+  }
 
   // Explorer : détails du moment (phase de la Lune, coucher du soleil au centre de la carte)
   const heure = (date) => (Number.isNaN(date?.getTime?.()) ? '' : `${date.getHours()}h${String(date.getMinutes()).padStart(2, '0')}`);

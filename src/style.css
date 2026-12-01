@@ -4985,11 +4985,12 @@ body.jeu-en-cours #barre-haut { display: none; }
 /* Soleil, Lune et Visiter la Lune en tuiles, comme Météo */
 /* Carte et Traces en tuiles, comme Préparer, Météo et Soleil et Lune (1er décembre 2026) : une rubrique ouverte dessous */
 :is(#menu-vue-carte, #menu-vue-traces) { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; align-items: start; }
-#menu-vue-traces { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#menu-vue-traces { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+#menu-vue #menu-vue-traces > .traces-creer, #menu-tiroir #menu-vue-traces > .traces-creer { grid-column: 3; }
 :is(#menu-vue-carte, #menu-vue-traces) > :not(.menu-module) { grid-column: 1 / -1; }
 :is(#menu-vue-carte, #menu-vue-traces) > .menu-vue-entete { display: none; }
 :is(#menu-vue-carte, #menu-vue-traces) .menu-module { display: contents; }
-:is(.outil-rapide-panneau, #menu-tiroir) :is(#menu-vue-carte, #menu-vue-traces) .menu-module > .menu-ligne {
+:is(.outil-rapide-panneau, #menu-tiroir) :is(#menu-vue-carte, #menu-vue-traces) :is(.menu-module > .menu-ligne, .traces-creer) {
   grid-row: 1;
   flex-direction: column; justify-content: center; gap: 6px;
   min-height: 74px; margin: 0; padding: 10px 4px 8px;
@@ -4998,10 +4999,10 @@ body.jeu-en-cours #barre-haut { display: none; }
   font-size: 12px; line-height: 1.2; text-align: center;
   transition: border-color 0.18s ease, background 0.18s ease, transform 0.12s ease;
 }
-:is(.outil-rapide-panneau, #menu-tiroir) :is(#menu-vue-carte, #menu-vue-traces) .menu-module > .menu-ligne::after { content: none; }
-:is(.outil-rapide-panneau, #menu-tiroir) :is(#menu-vue-carte, #menu-vue-traces) .menu-module > .menu-ligne > svg { width: 28px; height: 28px; padding: 5px; }
+:is(.outil-rapide-panneau, #menu-tiroir) :is(#menu-vue-carte, #menu-vue-traces) :is(.menu-module > .menu-ligne, .traces-creer)::after { content: none; }
+:is(.outil-rapide-panneau, #menu-tiroir) :is(#menu-vue-carte, #menu-vue-traces) :is(.menu-module > .menu-ligne, .traces-creer) > svg { width: 28px; height: 28px; padding: 5px; }
 :is(.outil-rapide-panneau, #menu-tiroir) :is(#menu-vue-carte, #menu-vue-traces) .menu-module > .menu-ligne.actif { border-color: var(--accent); background: var(--accent-doux); color: var(--accent); box-shadow: none; }
-:is(.outil-rapide-panneau, #menu-tiroir) :is(#menu-vue-carte, #menu-vue-traces) .menu-module > .menu-ligne:active { transform: scale(0.96); }
+:is(.outil-rapide-panneau, #menu-tiroir) :is(#menu-vue-carte, #menu-vue-traces) :is(.menu-module > .menu-ligne, .traces-creer):active { transform: scale(0.96); }
 :is(#menu-vue-carte, #menu-vue-traces) .menu-contenu { grid-column: 1 / -1; padding: 4px 0 2px; animation: vue-entree 0.24s var(--glisse); }
 @media (prefers-reduced-motion: reduce) { :is(#menu-vue-carte, #menu-vue-traces) .menu-contenu { animation: none; } }
 #menu-vue-ciel { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; align-items: start; }
