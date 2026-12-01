@@ -109,3 +109,15 @@ export function pointSousPlanete(id, date) {
   const { ra, dec } = planeteVue(id, date);
   return { lat: dec, lng: ((((ra - tempsSideral(date)) % 360) + 540) % 360) - 180 };
 }
+
+// Ouverture des anneaux de Saturne vus d'ici (radians) : hauteur de la Terre au-dessus du plan des anneaux, vu de
+// Saturne. Nulle tous les 15 ans environ (anneaux par la tranche, mars 2025), jusqu'à ±27° entre deux.
+// Pôle nord de Saturne (UAI) : ascension droite 40,589°, déclinaison 83,537°.
+const POLE_SATURNE = [40.589 * RAD, 83.537 * RAD];
+export function ouvertureAnneaux(date) {
+  const { ra, dec } = planeteVue('saturne', date);
+  const [a, d] = [ra * RAD, dec * RAD];
+  const [ap, dp] = POLE_SATURNE;
+  const scalaire = Math.cos(dp) * Math.cos(ap) * Math.cos(d) * Math.cos(a) + Math.cos(dp) * Math.sin(ap) * Math.cos(d) * Math.sin(a) + Math.sin(dp) * Math.sin(d);
+  return Math.asin(-scalaire);
+}

@@ -5659,4 +5659,6 @@ body.panorama-ciel .outil-rapide-titre .outil-rapide-vignette { width: 24px; hei
 /* Planète touchée dans le ciel de l'espace (lune-bulle.js) : dessinée en grand en tête de sa fiche */
 .lune-bulle-planete { align-self: center; }
 .lune-bulle-planete[hidden] { display: none; }
-.lune-bulle-planete canvas { display: block; width: 64px; height: 64px; }
+.lune-bulle-planete canvas { display: block; }
+/* Saturne : ses anneaux débordent du cadre de l'image, pas de la bulle */
+.lune-bulle-planete { margin: -10px 0; }

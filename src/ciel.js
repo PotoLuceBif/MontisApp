@@ -115,6 +115,8 @@ const chargerPlanetes = () => {
     .then(([calcul, dessin]) => {
       pl = calcul;
       pd = dessin;
+      // Leurs textures (~110 Ko) : en attendant, un disque de leur couleur
+      return dessin.chargerTextures().catch((erreur) => console.warn('Ciel : textures des planètes indisponibles', erreur));
     })
     .catch((erreur) => {
       modulesPlanetes = null;

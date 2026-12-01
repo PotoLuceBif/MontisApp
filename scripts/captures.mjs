@@ -394,7 +394,9 @@ const clicLune = (lngLat) => async (page) => {
 
 const toucherTerre = async (page) => {
   const p = await page.evaluate(() => window.terreLune?.());
-  if (p) await page.mouse.click(p.x, p.y);
+  // Coordonnées dans la carte : sur ordinateur, le rail des onglets la décale
+  const cadre = await page.evaluate(() => { const r = window.map.getContainer().getBoundingClientRect(); return { x: r.left, y: r.top }; });
+  if (p) await page.mouse.click(cadre.x + p.x, cadre.y + p.y);
 };
 
 // Clavier du téléphone simulé : la page perd 300 px de haut, comme Chrome quand le clavier se lève
@@ -887,7 +889,7 @@ const ECRANS = [
   },
   // Planètes dans le ciel de l'espace (29 novembre 2026) : cadrage cherché pour en avoir deux hors du globe
   { nom: 'globe-planetes', actions: [cadrerPlanetes, (p) => p.waitForTimeout(1500)] },
-  { nom: 'globe-planete-bulle', actions: [cadrerPlanetes, (p) => p.waitForTimeout(1500), toucherPlanete, (p) => p.waitForTimeout(1200)] },
+  { nom: 'globe-planete-bulle', actions: [(p) => p.evaluate(() => window.dispatchEvent(new CustomEvent('montis:montrer-planete', { detail: { id: 'saturne' } }))), attendre('.lune-bulle:not([hidden]) .lune-bulle-planete canvas'), (p) => p.waitForTimeout(800)] },
   // Le soleil du ciel touché au dézoom : bulle Informations seule
   {
     nom: 'globe-soleil-bulle',

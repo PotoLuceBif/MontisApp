@@ -110,15 +110,17 @@ export function initRecherche(map) {
     icone.textContent = r.icone;
     if (r.planete) {
       icone.classList.add('rech-icone-planete');
-      import('./planetes-dessin.js').then(({ imagePlanete }) => {
+      import('./planetes-dessin.js').then(async ({ chargerTextures, imagePlanete }) => {
+        await chargerTextures();
         // L'image est gardée en cache par planetes-dessin.js : chaque ligne a sa copie
         const source = imagePlanete(r.planete, 28);
+        if (!source) return;
         const toile = document.createElement('canvas');
         toile.width = source.width;
         toile.height = source.height;
         toile.getContext('2d').drawImage(source, 0, 0);
         icone.replaceChildren(toile);
-      });
+      }).catch(() => {}); // sans textures (hors ligne au premier essai) : l'icône reste vide
     }
 
     const textes = document.createElement('div');

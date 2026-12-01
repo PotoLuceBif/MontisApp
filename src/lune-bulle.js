@@ -57,12 +57,15 @@ export function initBulleLune(map, ciel) {
         poser(el, milliards < 2 ? 'planete.distance-milliard' : 'planete.distance-milliards', { n: nombre(milliards, 1) });
       }
     });
-    const source = ciel?.imagePlanete(id, 64);
+    // Photo de la planète : Saturne plus grande, ses anneaux prennent la largeur (le disque n'en fait que 42 %)
+    const taille = id === 'saturne' ? 132 : 88;
+    const source = ciel?.imagePlanete(id, taille);
     imagePlanete.replaceChildren();
     if (source) {
       const toile = document.createElement('canvas');
       toile.width = source.width;
       toile.height = source.height;
+      toile.style.width = toile.style.height = `${taille}px`;
       toile.getContext('2d').drawImage(source, 0, 0);
       imagePlanete.append(toile);
     }

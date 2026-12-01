@@ -72,3 +72,13 @@ describe('point sous une planète', () => {
     expect(p.lng).toBeLessThan(180);
   });
 });
+
+describe('ouverture des anneaux de Saturne', () => {
+  it('par la tranche en mars 2025, bien ouverts en 2017 et en 2032', async () => {
+    const { ouvertureAnneaux } = await import('../src/planetes-calcul.js');
+    const deg = (d) => (ouvertureAnneaux(d) * 180) / Math.PI;
+    expect(Math.abs(deg(new Date(Date.UTC(2025, 2, 23))))).toBeLessThan(2);
+    expect(Math.abs(deg(new Date(Date.UTC(2017, 9, 16))))).toBeGreaterThan(24);
+    expect(Math.abs(deg(new Date(Date.UTC(2032, 4, 1))))).toBeGreaterThan(20);
+  });
+});

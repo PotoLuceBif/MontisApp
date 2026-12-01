@@ -1,160 +1,203 @@
-// Planètes dessinées comme sur une photo (couleurs et motifs de leurs vraies images : bandes de Jupiter et sa Grande
-// Tache rouge, anneaux de Saturne, calotte de Mars…), générées sur l'appareil : rien à télécharger, net à toute
-// taille. Le ciel de l'espace (ciel.js) les pose à leur place ; la bulle d'une planète touchée en montre une plus
-// grande (lune-bulle.js).
+// Planètes du ciel de l'espace, rendues comme des photos (demande du propriétaire du 1er décembre 2026 : « un rendu
+// bien plus professionnel ») : la carte de surface de chaque planète (textures de Solar System Scope, tirées des
+// images de la NASA, CC BY 4.0, réduites à 512 × 256 dans public/data/ciel/planetes/) plaquée sur une sphère, qui
+// tourne à sa vraie vitesse, éclairée par le vrai soleil (phase, terminateur doux, bord assombri), et Saturne avec
+// ses anneaux inclinés comme on les voit d'ici. Calculé pixel par pixel, gardé en cache tant que rien ne bouge assez
+// pour se voir. Le ciel (ciel.js) les pose à leur place ; la bulle d'une planète touchée en montre une plus grande.
+import { ouvertureAnneaux } from './planetes-calcul.js';
 
-// Petit générateur pseudo-aléatoire : le même dessin à chaque fois
-function hasard(graine) {
-  let s = graine;
-  return () => {
-    s = (s * 16807) % 2147483647;
-    return (s - 1) / 2147483646;
-  };
+const DOSSIER = '/data/ciel/planetes';
+const IDS = ['mercure', 'venus', 'mars', 'jupiter', 'saturne', 'uranus', 'neptune'];
+// Période de rotation (heures ; négative : rétrograde)
+const ROTATION = { mercure: 1407.6, venus: -5832.5, mars: 24.62, jupiter: 9.93, saturne: 10.66, uranus: -17.24, neptune: 16.11 };
+// Planètes gazeuses : bord bien plus sombre que le centre
+const GAZEUSES = new Set(['jupiter', 'saturne', 'uranus', 'neptune']);
+// Couleur moyenne, le temps que les textures arrivent
+const MOYENNE = { mercure: '#9c958d', venus: '#e6d3a3', mars: '#c1643c', jupiter: '#d8c0a0', saturne: '#e0c992', uranus: '#b3e2e8', neptune: '#4c6fd0' };
+// Anneaux de Saturne : du bord intérieur de l'anneau C au bord extérieur de l'anneau A, en rayons de Saturne
+const ANNEAU_DEDANS = 1.11;
+const ANNEAU_DEHORS = 2.33;
+// Part de l'image occupée par le disque de Saturne (les anneaux débordent jusqu'au bord)
+const DISQUE_SATURNE = 0.42;
+
+let textures = null; // id → { data, l, h }
+let chargement = null;
+function lireImage(url) {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => {
+      const toile = document.createElement('canvas');
+      toile.width = image.naturalWidth;
+      toile.height = image.naturalHeight;
+      const g = toile.getContext('2d', { willReadFrequently: true });
+      g.drawImage(image, 0, 0);
+      resolve({ data: g.getImageData(0, 0, toile.width, toile.height).data, l: toile.width, h: toile.height });
+    };
+    image.onerror = () => reject(new Error(`Texture introuvable : ${url}`));
+    image.src = url;
+  });
+}
+// Les huit images (~110 Ko en tout), une seule fois ; gardées par le service worker comme tout public/
+export function chargerTextures() {
+  chargement ??= Promise.all([...IDS.map((id) => lireImage(`${DOSSIER}/${id}.jpg`)), lireImage(`${DOSSIER}/saturne-anneaux.png`)])
+    .then((images) => {
+      textures = Object.fromEntries(IDS.map((id, i) => [id, images[i]]));
+      textures.anneaux = images[IDS.length];
+    })
+    .catch((erreur) => {
+      chargement = null;
+      throw erreur;
+    });
+  return chargement;
+}
+export const texturesPretes = () => textures !== null;
+
+// Couleur d'une texture en (u, v) ∈ [0, 1[, interpolée entre ses quatre pixels voisins ; u fait le tour
+function echantillon(t, u, v, sortie) {
+  const x = (((u % 1) + 1) % 1) * t.l - 0.5;
+  const y = Math.min(t.h - 1, Math.max(0, v * t.h - 0.5));
+  const x0 = Math.floor(x);
+  const y0 = Math.floor(y);
+  const fx = x - x0;
+  const fy = y - y0;
+  const xa = ((x0 % t.l) + t.l) % t.l;
+  const xb = (xa + 1) % t.l;
+  const yb = Math.min(t.h - 1, y0 + 1);
+  for (let c = 0; c < 4; c += 1) {
+    const a = t.data[(y0 * t.l + xa) * 4 + c] * (1 - fx) + t.data[(y0 * t.l + xb) * 4 + c] * fx;
+    const b = t.data[(yb * t.l + xa) * 4 + c] * (1 - fx) + t.data[(yb * t.l + xb) * 4 + c] * fx;
+    sortie[c] = a * (1 - fy) + b * fy;
+  }
+  return sortie;
 }
 
-const MOTIFS = {
-  mercure: { fond: ['#b5aea6', '#8f8880'], taches: { n: 26, couleur: 'rgba(70, 64, 60, 0.35)', taille: [0.05, 0.16] } },
-  venus: { fond: ['#f4e7c4', '#d9c08a'], voiles: ['rgba(255, 250, 230, 0.35)', 'rgba(200, 170, 110, 0.25)'] },
-  mars: { fond: ['#d9774a', '#a8482a'], taches: { n: 10, couleur: 'rgba(90, 40, 25, 0.45)', taille: [0.12, 0.3] }, calotte: true },
-  jupiter: {
-    bandes: [['#efe3cf', 0], ['#c9a27c', 0.18], ['#f2e8d8', 0.3], ['#b88458', 0.42], ['#eadbc4', 0.52], ['#c39268', 0.62], ['#f0e4d0', 0.74], ['#bf9672', 0.86], ['#e8dcc8', 1]],
-    tache: true,
-  },
-  saturne: { bandes: [['#f3e2b8', 0], ['#dcc08a', 0.25], ['#f0dcae', 0.45], ['#d4b47e', 0.62], ['#ecd6a6', 0.8], ['#cfae78', 1]], anneaux: true },
-  uranus: { fond: ['#c9eef0', '#8fcfd6'] },
-  neptune: { fond: ['#5b7fe0', '#2c49a8'], voiles: ['rgba(170, 200, 255, 0.35)'], tacheSombre: true },
+const lisse = (a, b, x) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
 };
 
-// Image carrée d'une planète, de `taille` px (les anneaux de Saturne débordent : le disque y fait 46 % de l'image)
 const cache = new Map();
-export function imagePlanete(id, taille) {
-  const cle = `${id}/${taille}`;
-  if (cache.has(cle)) return cache.get(cle);
+// Image carrée d'une planète de `taille` px (×densité de l'écran). `versSoleil` : direction du soleil à l'écran
+// (radians), `eclairee` : part éclairée vue d'ici (0 à 1) ; sans soleil, pleine face. Rend null tant que les
+// textures ne sont pas là (et lance leur chargement).
+export function imagePlanete(id, taille, { versSoleil = null, eclairee = 1, instant = Date.now() } = {}) {
+  if (!textures) {
+    chargerTextures().catch(() => {});
+    return null;
+  }
   const echelle = Math.max(1, Math.round(window.devicePixelRatio || 1));
+  const S = Math.max(4, Math.round(taille * echelle));
+  // Rotation et lumière arrondies : on ne recalcule que ce qui se verrait
+  const rotation = ((instant / 3600000 / ROTATION[id]) % 1) * Math.PI * 2;
+  const angle = versSoleil === null ? null : Math.round(versSoleil / 0.08) * 0.08;
+  const phase = Math.round(eclairee * 40) / 40;
+  const tour = Math.round(rotation / 0.05) * 0.05;
+  const ouverture = id === 'saturne' ? Math.round(ouvertureAnneaux(new Date(instant)) / 0.01) * 0.01 : 0;
+  const cle = `${id}/${S}/${angle}/${phase}/${tour}/${ouverture}`;
+  if (cache.has(cle)) return cache.get(cle);
+  if (cache.size > 160) cache.clear();
+
+  // Soleil : dans le plan de l'écran vers `angle`, tourné vers nous selon la phase (cos α = 2k − 1)
+  const cosA = versSoleil === null ? 1 : Math.max(-1, Math.min(1, 2 * phase - 1));
+  const sinA = Math.sqrt(1 - cosA * cosA);
+  const soleil = [sinA * Math.cos(angle ?? 0), sinA * Math.sin(angle ?? 0), cosA];
+
   const toile = document.createElement('canvas');
-  toile.width = toile.height = taille * echelle;
+  toile.width = toile.height = S;
   const g = toile.getContext('2d');
-  g.scale(echelle, echelle);
-  const m = MOTIFS[id];
-  const c = taille / 2;
-  const r = m.anneaux ? taille * 0.23 : taille / 2 - 0.5;
-  const alea = hasard(id.length * 7919 + id.charCodeAt(0));
+  const image = g.createImageData(S, S);
+  const px = image.data;
+  const c = S / 2;
+  const saturne = id === 'saturne';
+  const r = saturne ? S * DISQUE_SATURNE / 2 : S / 2 - 0.5;
+  const t = textures[id];
+  const gaz = GAZEUSES.has(id);
+  const couleur = [0, 0, 0, 0];
+  const couleurAnneau = [0, 0, 0, 0];
+  // Anneaux : plan incliné de `ouverture` vers nous, pôle nord en haut
+  const sinB = Math.sin(ouverture) || 1e-3;
+  const cosB = Math.cos(ouverture);
 
-  const anneaux = (devant) => {
-    // Anneaux inclinés : la moitié de devant passe sur le disque, celle de derrière dessous
-    g.save();
-    g.translate(c, c);
-    g.rotate(-0.38);
-    for (const [rayon, largeur, couleur] of [[2.05, 0.28, 'rgba(214, 190, 140, 0.85)'], [1.62, 0.32, 'rgba(236, 216, 170, 0.9)'], [1.32, 0.12, 'rgba(180, 160, 120, 0.5)']]) {
-      g.strokeStyle = couleur;
-      g.lineWidth = r * largeur;
-      g.beginPath();
-      g.ellipse(0, 0, r * rayon, r * rayon * 0.32, 0, devant ? 0 : Math.PI, devant ? Math.PI : Math.PI * 2);
-      g.stroke();
+  for (let j = 0; j < S; j += 1) {
+    for (let i = 0; i < S; i += 1) {
+      const nx = (i + 0.5 - c) / r;
+      const ny = (j + 0.5 - c) / r;
+      const d2 = nx * nx + ny * ny;
+      let rouge = 0;
+      let vert = 0;
+      let bleu = 0;
+      let alpha = 0;
+      let zPlanete = -Infinity;
+      if (d2 < 1.04) {
+        const d = Math.sqrt(d2);
+        // Bord adouci sur un pixel
+        const bord = Math.min(1, Math.max(0, (1 - d) * r + 0.5));
+        if (bord > 0) {
+          const nz = Math.sqrt(Math.max(0, 1 - d2));
+          zPlanete = nz;
+          const lat = Math.asin(Math.max(-1, Math.min(1, -ny)));
+          const lon = Math.atan2(nx, nz) + rotation;
+          echantillon(t, lon / (Math.PI * 2) + 0.5, 0.5 - lat / Math.PI, couleur);
+          // Lumière : terminateur doux, bord assombri (fort sur une planète gazeuse), un rien de lumière cendrée
+          const lambert = nx * soleil[0] + ny * soleil[1] + nz * soleil[2];
+          const jour = lisse(-0.08, 0.18, lambert) * (0.35 + 0.65 * Math.max(0, lambert));
+          const limbe = gaz ? 0.35 + 0.65 * nz ** 0.55 : 0.72 + 0.28 * nz;
+          const lumiere = 0.025 + jour * limbe * 1.08;
+          // Couleurs prémultipliées par l'opacité (bord adouci), jusqu'à l'écriture
+          rouge = couleur[0] * lumiere * bord;
+          vert = couleur[1] * lumiere * bord;
+          bleu = couleur[2] * lumiere * bord;
+          alpha = bord;
+        }
+      }
+      if (saturne) {
+        // Point des anneaux sur ce pixel : z = y·cos B / sin B dans le plan incliné, rayon en rayons de Saturne
+        const z = (ny * cosB) / sinB;
+        const rho = Math.sqrt(nx * nx + ny * ny + z * z);
+        if (rho >= ANNEAU_DEDANS && rho <= ANNEAU_DEHORS && z > zPlanete - 0.001) {
+          echantillon(textures.anneaux, (rho - ANNEAU_DEDANS) / (ANNEAU_DEHORS - ANNEAU_DEDANS), 0.5, couleurAnneau);
+          // Ombre de Saturne sur les anneaux, côté opposé au soleil
+          const derriere = z < 0 && Math.hypot(nx - soleil[0] * z, ny - soleil[1] * z) < 1 && soleil[2] > 0.2 ? 0.25 : 1;
+          const a = (couleurAnneau[3] / 255) * 0.95;
+          const lum = 0.95 * derriere;
+          rouge = rouge * (1 - a) + couleurAnneau[0] * lum * a;
+          vert = vert * (1 - a) + couleurAnneau[1] * lum * a;
+          bleu = bleu * (1 - a) + couleurAnneau[2] * lum * a;
+          alpha = a + alpha * (1 - a);
+        }
+      }
+      if (alpha <= 0) continue;
+      const k = (j * S + i) * 4;
+      px[k] = Math.min(255, rouge / alpha);
+      px[k + 1] = Math.min(255, vert / alpha);
+      px[k + 2] = Math.min(255, bleu / alpha);
+      px[k + 3] = Math.round(alpha * 255);
     }
-    g.restore();
-  };
-  if (m.anneaux) anneaux(false);
-
-  g.save();
-  g.beginPath();
-  g.arc(c, c, r, 0, Math.PI * 2);
-  g.clip();
-  if (m.bandes) {
-    const degrade = g.createLinearGradient(0, c - r, 0, c + r);
-    m.bandes.forEach(([couleur, position]) => degrade.addColorStop(position, couleur));
-    g.fillStyle = degrade;
-    g.fillRect(c - r, c - r, 2 * r, 2 * r);
-  } else {
-    const degrade = g.createLinearGradient(c - r, c - r, c + r, c + r);
-    degrade.addColorStop(0, m.fond[0]);
-    degrade.addColorStop(1, m.fond[1]);
-    g.fillStyle = degrade;
-    g.fillRect(c - r, c - r, 2 * r, 2 * r);
   }
-  if (m.taches) {
-    g.fillStyle = m.taches.couleur;
-    for (let i = 0; i < m.taches.n; i += 1) {
-      const [min, max] = m.taches.taille;
-      g.beginPath();
-      g.ellipse(c + (alea() * 2 - 1) * r, c + (alea() * 2 - 1) * r, r * (min + alea() * (max - min)), r * (min + alea() * (max - min)) * 0.7, alea() * Math.PI, 0, Math.PI * 2);
-      g.fill();
-    }
-  }
-  for (const voile of m.voiles ?? []) {
-    g.strokeStyle = voile;
-    g.lineWidth = r * 0.22;
-    for (let i = 0; i < 3; i += 1) {
-      g.beginPath();
-      const y = c + (alea() * 1.4 - 0.7) * r;
-      g.moveTo(c - r, y);
-      g.bezierCurveTo(c - r * 0.3, y - r * 0.4 * alea(), c + r * 0.3, y + r * 0.4 * alea(), c + r, y - r * 0.1);
-      g.stroke();
-    }
-  }
-  if (m.calotte) {
-    g.fillStyle = 'rgba(250, 246, 240, 0.9)';
-    g.beginPath();
-    g.ellipse(c, c - r * 0.92, r * 0.42, r * 0.2, 0, 0, Math.PI * 2);
-    g.fill();
-  }
-  if (m.tache) {
-    g.fillStyle = 'rgba(196, 98, 62, 0.85)';
-    g.beginPath();
-    g.ellipse(c + r * 0.3, c + r * 0.32, r * 0.2, r * 0.11, 0, 0, Math.PI * 2);
-    g.fill();
-  }
-  if (m.tacheSombre) {
-    g.fillStyle = 'rgba(20, 30, 90, 0.6)';
-    g.beginPath();
-    g.ellipse(c - r * 0.25, c + r * 0.2, r * 0.18, r * 0.1, 0, 0, Math.PI * 2);
-    g.fill();
-  }
-  // Volume : bord assombri, reflet doux en haut à gauche
-  const ombre = g.createRadialGradient(c - r * 0.3, c - r * 0.3, r * 0.1, c, c, r);
-  ombre.addColorStop(0, 'rgba(255, 255, 255, 0.18)');
-  ombre.addColorStop(0.6, 'rgba(0, 0, 0, 0)');
-  ombre.addColorStop(1, 'rgba(0, 0, 0, 0.45)');
-  g.fillStyle = ombre;
-  g.fillRect(c - r, c - r, 2 * r, 2 * r);
-  g.restore();
-  if (m.anneaux) anneaux(true);
-
+  g.putImageData(image, 0, 0);
   cache.set(cle, toile);
   return toile;
 }
 
-// Dessine une planète dans le ciel : centrée en (x, y), `taille` px, sa face sombre tournée à l'opposé du soleil
-// (`versSoleil` : angle à l'écran, radians) selon sa part éclairée (Mercure et Vénus en croissant)
+// Dessine une planète dans le ciel : centrée en (x, y), `taille` px, éclairée du côté du soleil
 export function dessinerPlanete(contexte, id, x, y, taille, { versSoleil = null, eclairee = 1 } = {}) {
-  const image = imagePlanete(id, taille);
-  // Un léger halo pour la repérer sur le fond étoilé
-  const r = id === 'saturne' ? taille * 0.23 : taille / 2;
-  const halo = contexte.createRadialGradient(x, y, r * 0.9, x, y, r * 2.2);
-  halo.addColorStop(0, 'rgba(230, 236, 255, 0.22)');
-  halo.addColorStop(1, 'rgba(230, 236, 255, 0)');
+  const r = id === 'saturne' ? (taille * DISQUE_SATURNE) / 2 : taille / 2;
+  // Un halo à peine visible pour la repérer sur le fond étoilé, sans effet de néon
+  const halo = contexte.createRadialGradient(x, y, r, x, y, r * 2.4);
+  halo.addColorStop(0, 'rgba(220, 228, 255, 0.14)');
+  halo.addColorStop(1, 'rgba(220, 228, 255, 0)');
   contexte.fillStyle = halo;
   contexte.beginPath();
-  contexte.arc(x, y, r * 2.2, 0, Math.PI * 2);
+  contexte.arc(x, y, r * 2.4, 0, Math.PI * 2);
   contexte.fill();
-  contexte.drawImage(image, x - taille / 2, y - taille / 2, taille, taille);
-  if (versSoleil === null || eclairee > 0.97) return;
-  // Partie sombre : du bord opposé au soleil jusqu'au terminateur (ellipse de demi-largeur r·|2k − 1|)
-  contexte.save();
-  contexte.translate(x, y);
-  contexte.rotate(versSoleil);
-  contexte.fillStyle = 'rgba(6, 9, 20, 0.88)';
+  const image = imagePlanete(id, taille, { versSoleil, eclairee });
+  if (image) {
+    contexte.drawImage(image, x - taille / 2, y - taille / 2, taille, taille);
+    return;
+  }
+  // Textures pas encore là : un disque de sa couleur
+  contexte.fillStyle = MOYENNE[id];
   contexte.beginPath();
-  const pas = 24;
-  for (let i = 0; i <= pas; i += 1) {
-    const a = Math.PI / 2 + (i / pas) * Math.PI; // bord du côté opposé au soleil, de bas en haut
-    contexte.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-  }
-  for (let i = 0; i <= pas; i += 1) {
-    const yy = -r + (2 * r * i) / pas;
-    contexte.lineTo(-(2 * eclairee - 1) * Math.sqrt(Math.max(0, r * r - yy * yy)), yy);
-  }
-  contexte.closePath();
+  contexte.arc(x, y, r, 0, Math.PI * 2);
   contexte.fill();
-  contexte.restore();
 }
