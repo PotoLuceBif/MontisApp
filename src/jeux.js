@@ -806,7 +806,7 @@ export function creerJeux(map, { fermerMenu = () => {}, ouvrirMenu = () => {} } 
         map.addLayer({
           id: COUCHES[3], type: 'line', source: SOURCE, filter: dansZone,
           paint: {
-            'line-color': ['match', ['feature-state', 'etat'], 'trouve', COULEURS.trouve, COULEURS.question],
+            'line-color': ['match', ['feature-state', 'etat'], 'trouve', COULEURS.trouve, 'rate', COULEURS.rate, COULEURS.question],
             // Pas de halo sur un très petit pays : son point le remplace
             'line-opacity': ['case', ['has', 'petit'], 0, ['match', ['feature-state', 'etat'], 'question', 0.7, ['*', 0.9, eclat]]],
             'line-width': ['+', 9, ['*', 10, eclat]],
@@ -875,7 +875,7 @@ export function creerJeux(map, { fermerMenu = () => {}, ouvrirMenu = () => {} } 
       const debut = performance.now();
       const etat = this.etats.get(code);
       const etape = (maintenant) => {
-        if (!map.getSource(SOURCE) || this.etats.get(code) !== etat || !['trouve', 'question'].includes(etat)) return;
+        if (!map.getSource(SOURCE) || this.etats.get(code) !== etat || !['trouve', 'question', 'rate'].includes(etat)) return;
         const avance = Math.min(1, (maintenant - debut) / (1000 * battements));
         const valeur = (1 - ((avance * battements) % 1)) ** 2 * (avance < 1 ? 1 : 0);
         for (const source of [SOURCE, SOURCE_POINTS]) map.setFeatureState({ source, id: code }, { eclat: valeur });
@@ -900,8 +900,19 @@ export function creerJeux(map, { fermerMenu = () => {}, ouvrirMenu = () => {} } 
       const [[ouest, sud], [est, nord]] = coinsFleuve(id);
       const mx = (est - ouest) * 0.25;
       const my = (nord - sud) * 0.25;
-      const camera = map.cameraForBounds([[ouest - mx, sud - my], [est + mx, nord + my]], { padding: this.marge(), maxZoom: zoomMax });
-      if (camera) map.flyTo({ ...camera, zoom: Math.max(1.6, Math.min(camera.zoom, zoomMax)), bearing: 0, pitch: 0, duration: duree });
+      map.flyTo({ ...this.camera([[ouest - mx, sud - my], [est + mx, nord + my]], zoomMax, 1.6), duration: duree });
+    },
+    // Caméra qui cadre `bornes` dans la marge du jeu. MapLibre ajoute la marge demandée à celle déjà posée sur la
+    // carte : on ne lui passe que l'écart. Sinon, panneau haut sur téléphone, le total dépassait l'écran, MapLibre ne
+    // rendait aucune caméra et le vol vers la réponse n'avait pas lieu (1er décembre 2026). Sans place : le centre.
+    camera(bornes, zoomMax, zoomMin) {
+      const voulue = this.marge();
+      const actuelle = map.getPadding();
+      const ecart = Object.fromEntries(Object.keys(voulue).map((cote) => [cote, voulue[cote] - (actuelle[cote] ?? 0)]));
+      const [[ouest, sud], [est, nord]] = bornes;
+      const camera = map.cameraForBounds(bornes, { padding: ecart, maxZoom: zoomMax })
+        ?? { center: [(ouest + est) / 2, (sud + nord) / 2], zoom: Math.min(map.getZoom(), zoomMax) };
+      return { ...camera, zoom: Math.max(zoomMin, Math.min(camera.zoom, zoomMax)), padding: voulue, bearing: 0, pitch: 0 };
     },
     // Le fleuve de la question pulse : son halo s'élargit deux fois puis revient
     pulserFleuve() {
@@ -1051,9 +1062,7 @@ export function creerJeux(map, { fermerMenu = () => {}, ouvrirMenu = () => {} } 
     allerA(code, zoomMax = ZOOM_PAYS, duree = 1400) {
       const p = donnees.parCode.get(code);
       const [ouest, sud, est, nord] = p.emprise;
-      const camera = map.cameraForBounds([[ouest, sud], [est, nord]], { padding: this.marge(), maxZoom: zoomMax });
-      if (!camera) return;
-      map.flyTo({ ...camera, zoom: Math.max(1.6, Math.min(camera.zoom, zoomMax)), bearing: 0, pitch: 0, duration: duree });
+      map.flyTo({ ...this.camera([[ouest, sud], [est, nord]], zoomMax, 1.6), duration: duree });
     },
     // Repères de la partie, gardés jusqu'à la fin : villes et capitales répondues (juste en vert, ratée en rouge,
     // demande du propriétaire du 17 novembre 2026), la dernière en grand, et le nom des pays répondus.
@@ -1178,8 +1187,7 @@ export function creerJeux(map, { fermerMenu = () => {}, ouvrirMenu = () => {} } 
       const xs = tous.map((c) => c[0]);
       const ys = tous.map((c) => c[1]);
       const bornes = [[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]];
-      const camera = map.cameraForBounds(bornes, { padding: this.marge(), maxZoom: zoomMax });
-      if (camera) map.flyTo({ ...camera, zoom: Math.max(1.3, Math.min(camera.zoom, zoomMax)), bearing: 0, pitch: 0, duration: duree });
+      map.flyTo({ ...this.camera(bornes, zoomMax, 1.3), duration: duree });
     },
     retirer() {
       this.toutEffacer();
@@ -1884,7 +1892,8 @@ export function creerJeux(map, { fermerMenu = () => {}, ouvrirMenu = () => {} } 
       const parJumeau = type === 'drapeau' && reponse && reponse !== code && reponse === jumeau(code);
       const juste = reponse === code || parJumeau;
       const { capitale } = lesNoms();
-      globe.marquer(code, juste ? 'trouve' : 'rate');
+      // Forme : le pays bat une fois la caméra arrivée sur lui (vol plus bas), pas avant
+      globe.marquer(code, juste ? 'trouve' : 'rate', { eclat: type !== 'forme' });
       // Drapeau jumeau (Monaco et Indonésie, Tchad et Roumanie) : le pays répondu est juste aussi, la carte y va
       if (parJumeau) globe.marquer(reponse, 'trouve');
       if (type === 'capitale' || type === 'capitale-pays') {
@@ -1892,6 +1901,7 @@ export function creerJeux(map, { fermerMenu = () => {}, ouvrirMenu = () => {} } 
         p.lieux.push(p.courant);
       }
       if (type === 'drapeau' || type === 'capitale-pays' || type === 'forme') globe.allerA(parJumeau ? reponse : code);
+      if (type === 'forme') globe.apresVol(() => globe.pulser(code, 2));
       $('.jeux-indice', jeu.corps)?.remove();
       jeu.corps.querySelectorAll('.jeux-choix button, .jeux-suggestions button').forEach((bouton) => {
         bouton.disabled = true;
@@ -2094,10 +2104,11 @@ export function creerJeux(map, { fermerMenu = () => {}, ouvrirMenu = () => {} } 
       const { bon } = this.ordreSurface(q);
       const grand = bon.at(-1);
       for (const [c, etat] of globe.etats) if (etat !== 'question' && !this.en.paysRepondus.has(c)) globe.marquer(c, null);
-      globe.marquer(grand, 'trouve');
+      globe.marquer(grand, 'trouve', { eclat: false });
       if (faux) globe.marquer(faux, 'rate', { eclat: false });
       globe.superposer(bon.slice(0, -1), grand);
       globe.allerA(grand, 5);
+      globe.apresVol(() => globe.pulser(grand, 2));
     },
 
     // ----- Fleuves : toucher le fleuve nommé, ou nommer le fleuve allumé -----
