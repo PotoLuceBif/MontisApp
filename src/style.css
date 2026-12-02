@@ -3789,6 +3789,19 @@ body.sur-la-lune .lune-visite .lune-visite-panneau.bf { display: grid !important
 .lune-bulle-galaxie dd { margin: 0; font-weight: 600; }
 .lune-bulle-galaxie p { margin: 2px 0 0; }
 .lune-bulle-galaxie small { color: var(--texte-2); font-size: 11px; }
+/* Fiche d'une planète (Espace, 2 décembre 2026) : chiffres, visibilité cette nuit, missions ; la bulle défile si besoin */
+.lune-bulle.galaxie { max-height: min(78dvh, 640px); overflow-y: auto; overscroll-behavior: contain; }
+.lune-bulle-galaxie dt { width: 96px; }
+.lune-bulle-galaxie [data-planete][hidden] { display: none; }
+.lune-bulle-soir { padding: 7px 9px; border-radius: 10px; background: var(--accent-doux); color: var(--texte); font-weight: 600; }
+.lune-bulle-soir:empty { display: none; }
+.lune-bulle-missions { color: var(--texte-2); font-size: 12px; }
+.lune-bulle-missions strong { color: var(--texte); font-size: 12px; }
+/* Bande « Dans l'espace » : astres sur fond d'espace */
+.bande-astre { display: grid; width: 40px; height: 40px; flex: none; place-items: center; border-radius: 10px; background: #070b1c; overflow: hidden; }
+.bande-astre canvas { width: 34px; height: 34px; }
+.bande-astre > svg { width: 30px; height: 30px; }
+.bande-soleil { display: block; width: 26px; height: 26px; border-radius: 50%; background: radial-gradient(circle at 45% 42%, #fffbe6, #ffd36b 55%, #ff9f3a); box-shadow: 0 0 10px rgba(255, 196, 90, 0.55); }
 .lune-visiter {
   display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 4px; padding: 10px 12px; border: 1px solid var(--bord); border-radius: 12px;
   background: var(--surface-2); color: var(--texte); text-align: left; cursor: pointer; font-family: var(--police);

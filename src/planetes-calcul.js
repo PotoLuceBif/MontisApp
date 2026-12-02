@@ -3,6 +3,7 @@
 // « Keplerian Elements for Approximate Positions of the Major Planets », valables de 1800 à 2050) : environ une
 // minute d'arc, bien en dessous de ce qui se voit à l'écran. Calcul pur, sans réseau : marche hors ligne.
 
+import { getPosition } from 'suncalc';
 import { tempsSideral } from './ciel-calcul.js';
 
 const RAD = Math.PI / 180;
@@ -121,3 +122,53 @@ export function ouvertureAnneaux(date) {
   const scalaire = Math.cos(dp) * Math.cos(ap) * Math.cos(d) * Math.cos(a) + Math.cos(dp) * Math.sin(ap) * Math.cos(d) * Math.sin(a) + Math.sin(dp) * Math.sin(d);
   return Math.asin(-scalaire);
 }
+
+// ---------- Fiche d'une planète (Espace, lot 1, 2 décembre 2026) ----------
+// Durée du jour solaire (heures), de l'année (jours terrestres), lunes connues en 2025, température (°C : moyenne,
+// ou [min, max] quand l'écart est énorme ; pour les géantes, au sommet des nuages)
+export const FICHES = {
+  mercure: { jour: 4222.6, annee: 87.97, lunes: 0, temperature: [-173, 427] },
+  venus: { jour: 2802, annee: 224.7, lunes: 0, temperature: 464 },
+  mars: { jour: 24.66, annee: 687, lunes: 2, temperature: -63 },
+  jupiter: { jour: 9.93, annee: 4333, lunes: 97, temperature: -110 },
+  saturne: { jour: 10.66, annee: 10759, lunes: 274, temperature: -140 },
+  uranus: { jour: 17.24, annee: 30687, lunes: 29, temperature: -195 },
+  neptune: { jour: 16.11, annee: 60190, lunes: 16, temperature: -200 },
+};
+
+// Hauteur au-dessus de l'horizon et azimut (degrés, depuis le nord vers l'est) d'un point du ciel (ra, dec en
+// degrés) vu de (lat, lng) à `date`
+export function hauteurAzimut(ra, dec, lat, lng, date) {
+  const H = (tempsSideral(date) + lng - ra) * RAD;
+  const d = dec * RAD;
+  const p = lat * RAD;
+  const hauteur = Math.asin(Math.sin(p) * Math.sin(d) + Math.cos(p) * Math.cos(d) * Math.cos(H));
+  const azimut = Math.atan2(-Math.cos(d) * Math.sin(H), Math.sin(d) * Math.cos(p) - Math.cos(d) * Math.cos(H) * Math.sin(p));
+  return { hauteur: hauteur / RAD, azimut: ((azimut / RAD) + 360) % 360 };
+}
+
+// Prochaine fenêtre d'observation dans les 24 h qui suivent `date` : la planète à plus de 5° au-dessus de l'horizon
+// pendant la nuit (soleil à plus de 6° sous l'horizon). Rend null si elle n'est pas observable (trop près du soleil,
+// ou levée seulement de jour), sinon { debut, fin, maintenant, maximum: { instant, hauteur, azimut } }
+export const HAUTEUR_MIN = 5;
+export const SOLEIL_NUIT = -6;
+export function visibiliteNuit(id, date, lat, lng, { pas = 10 } = {}) {
+  const depart = date.getTime();
+  let fenetre = null;
+  for (let m = 0; m <= 24 * 60; m += pas) {
+    const instant = new Date(depart + m * 60000);
+    const { ra, dec } = planeteVue(id, instant);
+    const { hauteur, azimut } = hauteurAzimut(ra, dec, lat, lng, instant);
+    const soleil = getPosition(instant, lat, lng).altitude / RAD;
+    const visible = hauteur > HAUTEUR_MIN && soleil < SOLEIL_NUIT;
+    if (visible) {
+      fenetre ??= { debut: instant, fin: instant, maintenant: m === 0, maximum: { instant, hauteur, azimut } };
+      fenetre.fin = instant;
+      if (hauteur > fenetre.maximum.hauteur) fenetre.maximum = { instant, hauteur, azimut };
+    } else if (fenetre) break;
+  }
+  return fenetre;
+}
+
+// Point cardinal le plus proche d'un azimut : N, NE, E, SE, S, SO, O, NO
+export const cardinalDe = (azimut) => ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'][Math.round((((azimut % 360) + 360) % 360) / 45) % 8];

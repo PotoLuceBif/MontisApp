@@ -6,10 +6,11 @@ import { ouvrirSoleilLune } from './soleil-lune.js';
 import { poser, t } from './i18n.js';
 import { svgLune } from './lune-dessin.js';
 import { getMoonPosition } from 'suncalc';
-import { opaciteCiel } from './ciel-calcul.js';
+import { opaciteCiel, tempsSideral } from './ciel-calcul.js';
 import { placerSoleil, projeterSoleil } from './soleil-ciel-calcul.js';
 import { instantEspace } from './heure-espace.js';
-import { nombre } from './unites.js';
+import { formatTemp, nombre } from './unites.js';
+import { lire } from './reglages.js';
 
 const MILLIONS_KM_PAR_UA = 149.6;
 
@@ -32,8 +33,14 @@ export function initBulleLune(map, ciel) {
       <dl>
         <div><dt data-i18n="galaxie.distance"></dt><dd data-cle="distance"></dd></div>
         <div><dt data-i18n="galaxie.taille"></dt><dd data-cle="taille"></dd></div>
+        <div data-planete><dt data-i18n="planete.jour"></dt><dd data-chiffre="jour"></dd></div>
+        <div data-planete><dt data-i18n="planete.annee"></dt><dd data-chiffre="annee"></dd></div>
+        <div data-planete><dt data-i18n="planete.lunes"></dt><dd data-chiffre="lunes"></dd></div>
+        <div data-planete><dt data-i18n="planete.temperature"></dt><dd data-chiffre="temperature"></dd></div>
       </dl>
+      <p class="lune-bulle-soir" data-planete></p>
       <p data-cle="culture"></p>
+      <p class="lune-bulle-missions" data-planete><strong data-i18n="planete.missions"></strong> <span></span></p>
       <small data-i18n="galaxie.agrandie"></small>
     </div>
   `;
@@ -57,6 +64,7 @@ export function initBulleLune(map, ciel) {
         poser(el, milliards < 2 ? 'planete.distance-milliard' : 'planete.distance-milliards', { n: nombre(milliards, 1) });
       }
     });
+    remplirChiffres(id);
     // Photo de la planète : Saturne plus grande, ses anneaux prennent la largeur (le disque n'en fait que 42 %)
     const taille = id === 'saturne' ? 132 : 88;
     const source = ciel?.imagePlanete(id, taille);
@@ -70,11 +78,45 @@ export function initBulleLune(map, ciel) {
       imagePlanete.append(toile);
     }
   }
+  // Chiffres de la planète, ses missions et ses heures de visibilité cette nuit (Espace, lot 1, 2 décembre 2026)
+  const heureCourte = (date) => `${date.getHours()}h${String(date.getMinutes()).padStart(2, '0')}`;
+  function dureeJour(heures) {
+    if (heures < 48) return t('planete.heures', { h: Math.floor(heures), m: String(Math.round((heures % 1) * 60)).padStart(2, '0') });
+    return t('planete.jours', { n: nombre(heures / 24, 0) });
+  }
+  const dureeAnnee = (jours) => (jours < 1000 ? t('planete.jours', { n: nombre(jours, 0) }) : t('planete.ans', { n: nombre(jours / 365.25, jours < 20000 ? 1 : 0) }));
+  function remplirChiffres(id) {
+    galaxie.querySelector('.lune-bulle-missions span').textContent = t(`planete.${id}.missions`);
+    const soir = galaxie.querySelector('.lune-bulle-soir');
+    soir.textContent = '';
+    import('./planetes-calcul.js').then(({ FICHES, visibiliteNuit, cardinalDe }) => {
+      if (!astre.endsWith(id)) return;
+      const f = FICHES[id];
+      const chiffre = (cle, texte) => { galaxie.querySelector(`[data-chiffre="${cle}"]`).textContent = texte; };
+      chiffre('jour', dureeJour(f.jour));
+      chiffre('annee', dureeAnnee(f.annee));
+      chiffre('lunes', f.lunes ? nombre(f.lunes) : t('planete.aucune-lune'));
+      chiffre('temperature', Array.isArray(f.temperature) ? `${formatTemp(f.temperature[0])} … ${formatTemp(f.temperature[1])}` : formatTemp(f.temperature));
+      // Vu de l'endroit regardé de près avant de partir dans l'espace (sinon de la dernière vue gardée)
+      const lieu = lire('espace-lieu', null) ?? lire('vue', null);
+      if (!lieu) return;
+      const v = visibiliteNuit(id, new Date(), lieu.lat, lieu.lng);
+      const instrument = id === 'uranus' ? ` ${t('planete.aux-jumelles')}` : id === 'neptune' ? ` ${t('planete.au-telescope')}` : '';
+      soir.textContent = v
+        ? t(v.maintenant ? 'planete.visible-maintenant' : 'planete.visible-nuit', {
+          debut: heureCourte(v.debut), fin: heureCourte(v.fin), heure: heureCourte(v.maximum.instant),
+          hauteur: nombre(v.maximum.hauteur), direction: t(`cardinal.${cardinalDe(v.maximum.azimut)}`),
+        }) + instrument
+        : t('planete.pas-visible');
+    }).catch(() => {});
+  }
+
   function ouvrir(x, y, quoi, planete = null) {
     astre = quoi;
     const estPlanete = quoi.startsWith('planete:');
     const estGalaxie = quoi.startsWith('galaxie:') || estPlanete;
     imagePlanete.hidden = !estPlanete;
+    galaxie.querySelectorAll('[data-planete]').forEach((el) => { el.hidden = !estPlanete; });
     bulle.classList.toggle('soleil', quoi === 'soleil');
     bulle.classList.toggle('galaxie', estGalaxie);
     bulle.querySelector('[data-action="infos"]').hidden = estGalaxie;
@@ -131,26 +173,45 @@ export function initBulleLune(map, ciel) {
   window.addEventListener('montis:astre-touche', ({ detail }) => setTimeout(() => ouvrir(detail.x, detail.y, detail.astre)));
   map.on('movestart', (event) => { if (event.originalEvent) fermer(); });
 
-  // Planète choisie dans la recherche (demande du propriétaire du 1er décembre 2026) : vol vers la vue de l'espace,
-  // nord en haut, où elle dépasse au-dessus de la Terre, puis sa bulle s'ouvre pour dire que c'est bien elle
-  window.addEventListener('montis:montrer-planete', ({ detail: { id } }) => {
+  // Un astre choisi dans la recherche (planète, 1er décembre 2026) ou dans la bande « Dans l'espace » (soleil, Lune,
+  // planètes, galaxies ; 2 décembre 2026) : vol vers la vue de l'espace, nord en haut, l'astre au-dessus de la Terre,
+  // puis sa bulle s'ouvre pour dire que c'est bien lui. `astre` : 'soleil', 'lune', 'planete:<id>', 'galaxie:<id>'
+  const pointAstre = (astre) => {
+    if (astre === 'lune') return ciel?.pointLune();
+    if (astre === 'soleil') return ciel?.pointSoleil();
+    const [genre, id] = astre.split(':');
+    return (genre === 'planete' ? ciel?.planetes() : ciel?.galaxies())?.find((p) => p.id === id) ?? null;
+  };
+  async function sousAstre(astre, date) {
+    const [genre, id] = astre.split(':');
+    const vue = await import('./terre-vue-calcul.js');
+    if (astre === 'lune') return { point: vue.pointSousLune(date), ecart: 15 };
+    if (astre === 'soleil') return { point: vue.soleilSurTerre(date), ecart: 12 };
+    if (genre === 'planete') return { point: (await import('./planetes-calcul.js')).pointSousPlanete(id, date), ecart: 12 };
+    // Galaxie : point de la Terre qui l'a au zénith, comme pour une étoile
+    const { GALAXIES } = await import('./galaxies-calcul.js');
+    const { ra, dec } = GALAXIES.find((g) => g.id === id);
+    return { point: { lat: dec, lng: ((((ra - tempsSideral(date)) % 360) + 540) % 360) - 180 }, ecart: 12 };
+  }
+  async function montrerAstre(astre) {
     fermer();
-    Promise.all([import('./planetes-calcul.js'), import('./terre-vue-calcul.js')]).then(([{ pointSousPlanete }, { vueLuneAuNord }]) => {
-      const vue = vueLuneAuNord(pointSousPlanete(id, new Date(instantEspace())), 12);
-      map.flyTo({ center: [vue.lng, vue.lat], zoom: Math.min(map.getZoom(), 1.4), bearing: 0, pitch: 0, duration: 3000, essential: true });
-      map.once('moveend', (event) => {
-        if (event.originalEvent) return;
-        // Le ciel se redessine aux images suivantes (lentes sur un petit téléphone) : on le guette deux secondes
-        let essais = 0;
-        const chercher = () => {
-          const point = ciel?.planetes().find((p) => p.id === id);
-          if (point) ouvrir(point.x, point.y, `planete:${id}`, ciel.planeteEn(point.x, point.y, 0));
-          else if ((essais += 1) < 10) setTimeout(chercher, 200);
-        };
-        setTimeout(chercher, 250);
-      });
+    const [{ point, ecart }, { vueLuneAuNord }] = await Promise.all([sousAstre(astre, new Date(instantEspace())), import('./terre-vue-calcul.js')]);
+    const vue = vueLuneAuNord(point, ecart);
+    map.flyTo({ center: [vue.lng, vue.lat], zoom: Math.min(map.getZoom(), 1.4), bearing: 0, pitch: 0, duration: 3000, essential: true });
+    map.once('moveend', (event) => {
+      if (event.originalEvent) return;
+      // Le ciel se redessine aux images suivantes (lentes sur un petit téléphone) : on le guette deux secondes
+      let essais = 0;
+      const chercher = () => {
+        const ecran = pointAstre(astre);
+        if (ecran) ouvrir(ecran.x, ecran.y, astre, astre.startsWith('planete:') ? ciel.planeteEn(ecran.x, ecran.y, 0) : null);
+        else if ((essais += 1) < 10) setTimeout(chercher, 200);
+      };
+      setTimeout(chercher, 250);
     });
-  });
+  }
+  window.addEventListener('montis:montrer-astre', ({ detail: { astre } }) => { montrerAstre(astre).catch((e) => console.warn('Espace :', e)); });
+  window.addEventListener('montis:montrer-planete', ({ detail: { id } }) => { montrerAstre(`planete:${id}`).catch((e) => console.warn('Espace :', e)); });
 
   // ---------- Flèche de la Lune en mode espace (demande du propriétaire du 16 novembre 2026) ----------
   // Comme la flèche de la Terre sur la Lune : quand le ciel est là et que la Lune est hors de l'écran (ou

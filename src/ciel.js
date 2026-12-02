@@ -454,6 +454,7 @@ export function initCiel(map, { astres = null, instant = null } = {}) {
       return id ? pointsPlanetes.find((p) => p.id === id) : null;
     },
     planetes: () => (toile.hidden ? [] : pointsPlanetes.map(({ id, x, y }) => ({ id, x, y }))),
+    galaxies: () => (toile.hidden ? [] : pointsGalaxies.map(({ id, x, y }) => ({ id, x, y }))),
     imagePlanete: (id, taille) => pd?.imagePlanete(id, taille) ?? null,
     redessiner: planifier,
   };

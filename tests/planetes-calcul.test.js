@@ -82,3 +82,35 @@ describe('ouverture des anneaux de Saturne', () => {
     expect(Math.abs(deg(new Date(Date.UTC(2032, 4, 1))))).toBeGreaterThan(20);
   });
 });
+
+describe('hauteur, visibilité et fiche', () => {
+  it("l'étoile polaire reste à la hauteur de la latitude", async () => {
+    const { hauteurAzimut } = await import('../src/planetes-calcul.js');
+    for (const h of [0, 6, 12, 18]) {
+      const v = hauteurAzimut(37.95, 89.26, 45.9, 6.87, new Date(Date.UTC(2026, 11, 2, h)));
+      expect(v.hauteur).toBeGreaterThan(44.5);
+      expect(v.hauteur).toBeLessThan(47.5);
+    }
+  });
+  it('une fenêtre de visibilité est de nuit, la planète assez haute', async () => {
+    const { visibiliteNuit, planeteVue, hauteurAzimut, HAUTEUR_MIN } = await import('../src/planetes-calcul.js');
+    const { getPosition } = await import('suncalc');
+    let trouvees = 0;
+    for (const id of ['mars', 'jupiter', 'saturne', 'uranus', 'neptune']) {
+      const f = visibiliteNuit(id, new Date(Date.UTC(2026, 11, 2, 12)), 45.9, 6.87);
+      if (!f) continue;
+      trouvees += 1;
+      expect(f.fin.getTime()).toBeGreaterThanOrEqual(f.debut.getTime());
+      const { instant } = f.maximum;
+      const { ra, dec } = planeteVue(id, instant);
+      expect(hauteurAzimut(ra, dec, 45.9, 6.87, instant).hauteur).toBeGreaterThan(HAUTEUR_MIN);
+      expect((getPosition(instant, 45.9, 6.87).altitude * 180) / Math.PI).toBeLessThan(-6);
+    }
+    expect(trouvees).toBeGreaterThan(0);
+  });
+  it('points cardinaux et chiffres présents pour les sept planètes', async () => {
+    const { cardinalDe, FICHES, PLANETES } = await import('../src/planetes-calcul.js');
+    expect([0, 44, 90, 180, 225, 315, 359].map(cardinalDe)).toEqual(['N', 'NE', 'E', 'S', 'SO', 'NO', 'N']);
+    for (const { id } of PLANETES) expect(FICHES[id]).toBeTruthy();
+  });
+});
