@@ -43,6 +43,7 @@ export function creerActiviteParcours(map, activite, { fermerMenu = () => {}, ou
         <input type="file" class="rando-fichier parcours-fichier" accept=".gpx,application/gpx+xml,application/xml,text/xml">
       </label>
     </div>
+    <button type="button" class="para-bouton parcours-sortie-libre"><i aria-hidden="true"></i><span ${ti('sortie-libre.demarrer')}>${t('sortie-libre.demarrer')}</span></button>
     <div class="pc-recherche"${activite.sansRecherche ? ' hidden' : ''}>
       <input type="text" class="rando-champ parcours-recherche" ${ta('placeholder', activite.placeholder)} autocomplete="off" spellcheck="false" inputmode="search" ${ta('aria-label', activite.placeholder)}>
       ${activite.filtres.length > 1 ? `
@@ -418,6 +419,13 @@ export function creerActiviteParcours(map, activite, { fermerMenu = () => {}, ou
   }
   window.addEventListener('montis:demande', (event) => {
     if (event.detail === cleCreation) reprendreCreation();
+  });
+  // Partir sans parcours et enregistrer sa sortie (2 décembre 2026) : elle ira dans Mes traces
+  const TYPES_SORTIE = { rando: 'rando', velo: 'velo', skirando: 'ski' };
+  $('.parcours-sortie-libre').addEventListener('click', () => {
+    fermerMenu();
+    import('./sortie-libre.js').then((m) => m.demarrerSortieLibre(map, { type: TYPES_SORTIE[activite.id] ?? 'rando' }))
+      .catch((erreur) => console.warn('Sortie libre indisponible :', erreur));
   });
   $('.parcours-creer').addEventListener('click', () => {
     annoncerOutilActivite();

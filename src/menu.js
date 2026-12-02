@@ -1176,4 +1176,10 @@ export function initMenu(map) {
   const ouvrirBienvenue = () => import('./bienvenue.js').then((m) => m.montrerBienvenue({ icone: creerIconeMenu }));
   window.addEventListener('montis:bienvenue', ouvrirBienvenue);
   if (!lire('bienvenue-vue', false)) setTimeout(ouvrirBienvenue, 1200);
+  // Une sortie libre coupée (page rechargée, appli fermée) : on propose de la reprendre ou de la terminer
+  try {
+    if (localStorage.getItem('montis.sortie-libre')) {
+      setTimeout(() => import('./sortie-libre.js').then((m) => m.sortieInterrompue() && m.demarrerSortieLibre(map, { type: 'rando' })).catch(() => {}), 2500);
+    }
+  } catch { /* stockage indisponible */ }
 }

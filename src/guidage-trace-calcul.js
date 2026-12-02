@@ -116,5 +116,19 @@ export function lireTraceSauvee(valeur) {
     .filter(Array.isArray)
     .map((segment) => segment.filter((point) => Array.isArray(point) && point.length >= 3 && point.slice(0, 3).every(Number.isFinite)).map(([t, lng, lat, alt = null]) => [t, lng, lat, Number.isFinite(alt) ? alt : null]))
     .filter((segment) => segment.length);
-  return { nom: typeof valeur.nom === 'string' ? valeur.nom : '', parcours: valeur.parcours ?? null, debut: Number.isFinite(valeur.debut) ? valeur.debut : segments[0]?.[0][0] ?? 0, segments };
+  // `type` : celui d'une sortie libre (rando, velo…), gardé pour la reprendre
+  return { nom: typeof valeur.nom === 'string' ? valeur.nom : '', parcours: valeur.parcours ?? null, type: typeof valeur.type === 'string' ? valeur.type : null, debut: Number.isFinite(valeur.debut) ? valeur.debut : segments[0]?.[0][0] ?? 0, segments };
+}
+
+// Une trace enregistrée en sortie de Mes traces : points { t, lng, lat, alt } et coupures (début de chaque segment
+// après le premier : une absence du GPS), pour construireSortie (sortie-lecture.js)
+export function pointsDeTrace(trace) {
+  const points = [];
+  const coupures = [];
+  for (const segment of trace.segments) {
+    if (!segment.length) continue;
+    if (points.length) coupures.push(points.length);
+    for (const [t, lng, lat, alt] of segment) points.push({ t, lng, lat, alt: alt ?? null });
+  }
+  return { points, coupures };
 }

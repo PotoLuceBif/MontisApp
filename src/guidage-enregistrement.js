@@ -6,25 +6,26 @@ const CLE = 'montis.guidage-trace';
 const ATTENTE_SAUVEGARDE = 10000; // ms : on n'écrit pas à chaque point
 
 // Trace commencée et jamais terminée (page rechargée, appli fermée), ou null
-export function traceInterrompue() {
+// `cle` : la sortie libre (sortie-libre.js) garde sa trace à part de celle du guidage
+export function traceInterrompue(cle = CLE) {
   try {
-    const trace = lireTraceSauvee(JSON.parse(localStorage.getItem(CLE)));
+    const trace = lireTraceSauvee(JSON.parse(localStorage.getItem(cle)));
     return trace?.segments.length ? trace : null;
   } catch {
     return null;
   }
 }
 
-export function effacerTraceInterrompue() {
+export function effacerTraceInterrompue(cle = CLE) {
   try {
-    localStorage.removeItem(CLE);
+    localStorage.removeItem(cle);
   } catch {
     /* rien à effacer */
   }
 }
 
 // reprise : trace interrompue à continuer ; la suite part dans un nouveau segment
-export function creerEnregistrement({ nom, parcours, reprise = null }) {
+export function creerEnregistrement({ nom, parcours, reprise = null, cle = CLE }) {
   const trace = reprise ?? nouvelleTrace({ nom, parcours, debut: Date.now() });
   let coupure = Boolean(reprise);
   let minuteur = null;
@@ -33,7 +34,7 @@ export function creerEnregistrement({ nom, parcours, reprise = null }) {
     clearTimeout(minuteur);
     minuteur = null;
     try {
-      localStorage.setItem(CLE, JSON.stringify(trace));
+      localStorage.setItem(cle, JSON.stringify(trace));
     } catch (erreur) {
       console.warn('Trace non sauvegardée :', erreur);
     }
@@ -51,7 +52,7 @@ export function creerEnregistrement({ nom, parcours, reprise = null }) {
     effacer() {
       clearTimeout(minuteur);
       minuteur = null;
-      effacerTraceInterrompue();
+      effacerTraceInterrompue(cle);
     },
   };
 }
