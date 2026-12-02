@@ -346,3 +346,42 @@ describe('passageAstre', () => {
     expect(passageAstre(trajet, 4, () => 20)).toBeNull();
   });
 });
+
+describe('boussole', () => {
+  it('déclinaison magnétique : ordre de grandeur en France, nulle loin de l\'Europe', async () => {
+    const { declinaisonMagnetique } = await import('../src/panorama-calcul.js');
+    const d = new Date(Date.UTC(2026, 11, 2));
+    expect(declinaisonMagnetique(45.92, 6.87, d)).toBeGreaterThan(2.5);
+    expect(declinaisonMagnetique(45.92, 6.87, d)).toBeLessThan(4);
+    expect(declinaisonMagnetique(48.86, 2.35, d)).toBeGreaterThan(1.2);
+    expect(declinaisonMagnetique(48.86, 2.35, d)).toBeLessThan(2.6);
+    expect(declinaisonMagnetique(48.39, -4.49, d)).toBeLessThan(0.5);
+    expect(declinaisonMagnetique(40.7, -74, d)).toBe(0);
+  });
+  it('roulis : nul téléphone droit, égal à la rotation autour de la caméra, compensé en paysage', async () => {
+    const { roulisCamera } = await import('../src/panorama-calcul.js');
+    // Angles du W3C d'une position donnée par les axes de l'appareil (colonnes x, y, z dans est, nord, haut)
+    const euler = (x, y, z) => {
+      const deg = 180 / Math.PI;
+      return { alpha: Math.atan2(-y[0], y[1]) * deg, beta: Math.asin(y[2]) * deg, gamma: Math.atan2(-x[2], z[2]) * deg };
+    };
+    // Debout face au nord, penché de θ dans le sens inverse des aiguilles d'une montre
+    const pose = (theta) => {
+      const [c, s] = [Math.cos((theta * Math.PI) / 180), Math.sin((theta * Math.PI) / 180)];
+      return euler([c, 0, s], [-s, 0, c], [0, -1, 0]);
+    };
+    expect(Math.abs(roulisCamera({ alpha: 0, beta: 90, gamma: 0 }))).toBeLessThan(1e-6);
+    expect(roulisCamera(pose(20))).toBeCloseTo(20, 3);
+    expect(roulisCamera(pose(-35))).toBeCloseTo(-35, 3);
+    // Écran tourné de 90° (paysage) : compté depuis l'écran
+    expect(roulisCamera(pose(90), 90)).toBeCloseTo(0, 3);
+  });
+  it('lissage du cap : amortit le tremblement, suit un vrai mouvement, passe le nord', async () => {
+    const { lisserCap } = await import('../src/panorama-calcul.js');
+    expect(lisserCap(100, 102, 16)).toBeLessThan(100.3);
+    expect(lisserCap(100, 150, 16)).toBeGreaterThan(115);
+    const c = lisserCap(359, 1, 1000);
+    expect(c < 2 || c > 358).toBe(true);
+    expect(lisserCap(null, 370, 16)).toBe(10);
+  });
+});

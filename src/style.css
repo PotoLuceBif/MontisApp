@@ -4489,7 +4489,10 @@ body.panorama-camera #panorama { background: #000; }
   font: 500 12px var(--police);
   text-align: left;
 }
-.pano-lieu span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pano-lieu span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Le lieu se coupe plutôt que de passer sous les boutons (« Ta position · 2 412 m · ±10 m ») */
+.pano-titre > * { min-width: 0; }
+#panorama .pano-lieu { overflow: hidden; }
 #panorama .pano-lieu svg { width: 15px; height: 15px; }
 #panorama .pano-lieu:disabled { cursor: default; }
 #panorama .pano-lieu:disabled svg { display: none; }

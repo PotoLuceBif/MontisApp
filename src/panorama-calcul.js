@@ -333,3 +333,50 @@ export function leverCoucherReels(trajet, horizonDe) {
   }
   return { lever, coucher };
 }
+
+// ---------- Boussole (2 décembre 2026, retour du propriétaire : « tout le temps décalé un peu sur la droite ») ----------
+// La boussole du téléphone (Android comme iPhone) donne le nord magnétique ; carte et sommets sont au vrai nord.
+// En France, le nord magnétique est de 1 à 3,5° à l'est du vrai nord (environ 3° dans les Alpes) : sans correction,
+// l'appli croyait regarder ces degrés trop à gauche, et dessinait noms et crêtes trop à droite.
+// Pas de modèle magnétique mondial embarqué (WMM, des centaines de coefficients) : une approximation de l'Europe de
+// l'Ouest et centrale, d'après les valeurs du WMM 2025 (Brest −0,8°, Paris +1,7°, Chamonix +3,1°, Rome +4,3°),
+// à environ 1° près, qui augmente d'environ 0,12° par an. Hors de cette zone : pas de correction (le recalage au doigt
+// reste là). Degrés, positif vers l'est.
+export function declinaisonMagnetique(lat, lng, date = new Date()) {
+  if (lat < 35 || lat > 62 || lng < -11 || lng > 26) return 0;
+  const annees = (date.getTime() - Date.UTC(2025, 0, 1)) / (365.25 * 86400000);
+  return 0.86 + 0.32 * lng + 0.12 * Math.max(-5, Math.min(10, annees));
+}
+
+// Roulis du téléphone autour de l'axe de la caméra (degrés, positif : écran tourné dans le sens inverse des
+// aiguilles d'une montre) : l'image de la caméra penche d'autant, les noms et les crêtes doivent la suivre.
+// `angleEcran` : rotation de l'affichage (screen.orientation.angle : 0 en portrait, 90 en paysage).
+export function roulisCamera({ alpha, beta, gamma }, angleEcran = 0) {
+  if (![alpha, beta, gamma].every(Number.isFinite)) return 0;
+  const [cA, sA] = [Math.cos(alpha * RAD), Math.sin(alpha * RAD)];
+  const [cB, sB] = [Math.cos(beta * RAD), Math.sin(beta * RAD)];
+  const [cG, sG] = [Math.cos(gamma * RAD), Math.sin(gamma * RAD)];
+  // Axes de l'appareil dans le repère est, nord, haut (matrice de rotation du W3C)
+  const x = [cA * cG - sA * sB * sG, sA * cG + cA * sB * sG, -cB * sG];
+  const arriere = [-(cA * sG + sA * sB * cG), -(sA * sG - cA * sB * cG), -cB * cG];
+  // Droite et haut de la vue, d'après l'axe de la caméra et la verticale
+  const droite = [arriere[1], -arriere[0], 0];
+  const n = Math.hypot(droite[0], droite[1]);
+  if (n < 0.2) return 0; // caméra presque verticale : pas d'horizon à suivre
+  droite[0] /= n;
+  droite[1] /= n;
+  const haut = [droite[1] * arriere[2], -droite[0] * arriere[2], droite[0] * arriere[1] - droite[1] * arriere[0]];
+  const roulis = Math.atan2(x[0] * haut[0] + x[1] * haut[1] + x[2] * haut[2], x[0] * droite[0] + x[1] * droite[1]) / RAD;
+  return ((((roulis - angleEcran) % 360) + 540) % 360) - 180;
+}
+
+// Lissage d'un angle selon le temps écoulé (`dt` en ms) : `constante` ms pour faire environ 63 % du chemin. Petites
+// variations (tremblement de la main) très amorties, grands mouvements suivis vite.
+export function lisserCap(precedent, nouveau, dt, { constante = 160, rapide = 40, seuil = 6 } = {}) {
+  if (!Number.isFinite(nouveau)) return precedent;
+  if (precedent === null || !Number.isFinite(precedent)) return ((nouveau % 360) + 360) % 360;
+  const ecart = ((nouveau - precedent + 540) % 360) - 180;
+  const tau = Math.abs(ecart) > seuil ? rapide : constante;
+  const k = 1 - Math.exp(-Math.max(0, Math.min(dt, 500)) / tau);
+  return ((((precedent + ecart * k) % 360) + 360) % 360);
+}
