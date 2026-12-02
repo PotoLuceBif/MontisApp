@@ -138,11 +138,14 @@ export function imagePlanete(id, taille, { versSoleil = null, eclairee = 1, inst
           const lat = Math.asin(Math.max(-1, Math.min(1, -ny)));
           const lon = Math.atan2(nx, nz) + rotation;
           echantillon(t, lon / (Math.PI * 2) + 0.5, 0.5 - lat / Math.PI, couleur);
-          // Lumière : terminateur doux, bord assombri (fort sur une planète gazeuse), un rien de lumière cendrée
-          const lambert = nx * soleil[0] + ny * soleil[1] + nz * soleil[2];
-          const jour = lisse(-0.08, 0.18, lambert) * (0.35 + 0.65 * Math.max(0, lambert));
-          const limbe = gaz ? 0.35 + 0.65 * nz ** 0.55 : 0.72 + 0.28 * nz;
-          const lumiere = 0.025 + jour * limbe * 1.08;
+          // Lumière de Lommel-Seeliger (celle de la Lune et des planètes : 2 μ0 / (μ0 + μ)) : pleine face, le disque
+          // reste lumineux jusqu'au bord ; avant, une loi de Lambert assombrissait tout le tour et faisait croire à
+          // une ombre (Neptune, retour du propriétaire du 2 décembre 2026). Terminateur net mais adouci, léger
+          // assombrissement du bord des seules géantes gazeuses, un rien de lumière cendrée côté nuit.
+          const mu0 = nx * soleil[0] + ny * soleil[1] + nz * soleil[2];
+          const jour = lisse(-0.03, 0.05, mu0) * Math.min(1.15, (2 * Math.max(0, mu0)) / (Math.max(0, mu0) + nz + 1e-3));
+          const limbe = gaz ? 0.62 + 0.38 * nz ** 0.5 : 1;
+          const lumiere = 0.02 + jour * limbe;
           // Couleurs prémultipliées par l'opacité (bord adouci), jusqu'à l'écriture
           rouge = couleur[0] * lumiere * bord;
           vert = couleur[1] * lumiere * bord;

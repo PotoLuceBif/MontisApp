@@ -902,17 +902,23 @@ export function creerJeux(map, { fermerMenu = () => {}, ouvrirMenu = () => {} } 
       const my = (nord - sud) * 0.25;
       map.flyTo({ ...this.camera([[ouest - mx, sud - my], [est + mx, nord + my]], zoomMax, 1.6), duration: duree });
     },
-    // Caméra qui cadre `bornes` dans la marge du jeu. MapLibre ajoute la marge demandée à celle déjà posée sur la
-    // carte : on ne lui passe que l'écart. Sinon, panneau haut sur téléphone, le total dépassait l'écran, MapLibre ne
-    // rendait aucune caméra et le vol vers la réponse n'avait pas lieu (1er décembre 2026). Sans place : le centre.
+    // Caméra qui cadre `bornes` dans la marge du jeu (le panneau en bas sur téléphone, à gauche sur ordinateur).
+    // MapLibre combine mal sa marge du moment et celle qu'on lui passe : additionnées, elles dépassaient l'écran sur
+    // téléphone et le vol vers la réponse n'avait pas lieu (1er décembre 2026) ; une différence négative faussait le
+    // zoom. Le zoom se calcule donc carte sans marge (remise aussitôt, dans la même image : rien ne bouge), et le
+    // centre est le milieu des bornes, que la marge du vol pose au milieu de la partie visible.
     camera(bornes, zoomMax, zoomMin) {
       const voulue = this.marge();
       const actuelle = map.getPadding();
-      const ecart = Object.fromEntries(Object.keys(voulue).map((cote) => [cote, voulue[cote] - (actuelle[cote] ?? 0)]));
+      map.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });
+      const zoom = map.cameraForBounds(bornes, { padding: voulue, maxZoom: zoomMax })?.zoom ?? Math.min(map.getZoom(), zoomMax);
+      map.setPadding(actuelle);
       const [[ouest, sud], [est, nord]] = bornes;
-      const camera = map.cameraForBounds(bornes, { padding: ecart, maxZoom: zoomMax })
-        ?? { center: [(ouest + est) / 2, (sud + nord) / 2], zoom: Math.min(map.getZoom(), zoomMax) };
-      return { ...camera, zoom: Math.max(zoomMin, Math.min(camera.zoom, zoomMax)), padding: voulue, bearing: 0, pitch: 0 };
+      // Milieu en latitude pris dans la projection (Mercator étire le nord : la moyenne tombait trop bas)
+      const y = (lat) => Math.asinh(Math.tan((Math.max(-85, Math.min(85, lat)) * Math.PI) / 180));
+      const latMilieu = (Math.atan(Math.sinh((y(sud) + y(nord)) / 2)) * 180) / Math.PI;
+      const centre = [(ouest + (est < ouest ? est + 360 : est)) / 2, latMilieu];
+      return { center: centre, zoom: Math.max(zoomMin, Math.min(zoom, zoomMax)), padding: voulue, bearing: 0, pitch: 0 };
     },
     // Le fleuve de la question pulse : son halo s'élargit deux fois puis revient
     pulserFleuve() {
@@ -1665,6 +1671,7 @@ export function creerJeux(map, { fermerMenu = () => {}, ouvrirMenu = () => {} } 
       globe.toutEffacer();
       globe.ecart(null);
       globe.lieux([]);
+      jeu.element.classList.remove('jeux-en-fiche');
     },
 
     quitter() {
@@ -2248,11 +2255,14 @@ export function creerJeux(map, { fermerMenu = () => {}, ouvrirMenu = () => {} } 
       if (this.en) this.arreterSansRetour();
       barre.hidden = true;
       jeu.element.classList.remove('jeux-compact', 'jeux-deplie');
-      this.en = { reglage: { mode: 'fiches', zone }, fiches: [...liste], indice: Math.max(0, indice), questions: [], fin: null, retour };
+      this.en = { reglage: { mode: 'fiches', zone }, fiches: [...liste], indice: Math.max(0, indice), questions: [], fin: null, retour, premiereFiche: true };
       bloquerFiches(true);
       jeu.titre.textContent = zone ? `${t('jeux.carte-fiches')} · ${t(`jeux.zone-${zone}`)}` : t('jeux.carte-fiches');
       jeu.afficher();
       jeu.agrandir();
+      // Sur téléphone, la fiche ne prend que la moitié basse de l'écran : le pays se voit au-dessus (retour du
+      // propriétaire du 2 décembre 2026 ; elle en prenait les trois quarts), le reste de la fiche défile
+      jeu.element.classList.add('jeux-en-fiche');
       // Fiches : zoom libre (demande du propriétaire du 25 novembre 2026), la partie garde sa limite
       globe.poser(liste, globe.zoomMax ?? map.getMaxZoom());
       this.ficheCourante();
@@ -2265,6 +2275,7 @@ export function creerJeux(map, { fermerMenu = () => {}, ouvrirMenu = () => {} } 
         retour: () => {
           globe.toutEffacer();
           globe.lieux([]);
+          jeu.element.classList.remove('jeux-en-fiche');
           this.en = sauvegarde;
           globe.poser(sauvegarde.codesZone, sauvegarde.zoomMax);
           jeu.titre.textContent = titrePartie(sauvegarde.reglage, sauvegarde.erreursSeules);
@@ -2327,7 +2338,10 @@ export function creerJeux(map, { fermerMenu = () => {}, ouvrirMenu = () => {} } 
         montrerEcran('fiches');
         ouvrirMenu();
       });
-      requestAnimationFrame(() => globe.allerA(code));
+      // À l'ouverture, le panneau monte encore : la caméra attend qu'il soit en place pour cadrer le pays au-dessus
+      const attente = p.premiereFiche ? 320 : 0;
+      p.premiereFiche = false;
+      requestAnimationFrame(() => setTimeout(() => { if (this.en === p && p.fiches[p.indice] === code) globe.allerA(code); }, attente));
     },
 
     // ----- Liste : nommer tous les pays de la zone contre la montre -----
