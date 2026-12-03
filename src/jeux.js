@@ -1489,15 +1489,19 @@ export function creerJeux(map, { fermerMenu = () => {}, ouvrirMenu = () => {} } 
 
   // Surface à cinq : les pays côte à côte à la même échelle, du plus petit au plus grand, avec leur rang, nom et surface
   // (demande du propriétaire du 3 décembre 2026 : superposés sur le globe, cinq contours devenaient illisibles)
-  const echelleSurface = (ordre, superficie, juste = true) => {
+  // Chaque pays en vert s'il est à sa place dans le classement du joueur (`reponse`), en rouge sinon, avec le rang donné
+  // (demande du propriétaire du 3 décembre 2026 : le seul dernier en rouge ne disait pas où était l'erreur)
+  const echelleSurface = (ordre, superficie, reponse = []) => {
     const parties = ordre.map((c) => partiesPrincipales(c, donnees.geometries.get(c)));
     const cote = Math.max(...parties.map((p) => dessinSilhouette(p).cote));
     const { nom } = lesNoms();
     return `<div class="jeux-surface-echelle" role="list">${ordre.map((c, i) => {
       const s = dessinSilhouette(parties[i], { cote });
-      const classe = i === ordre.length - 1 ? (juste ? ' grand' : ' grand rate') : '';
-      return `<figure role="listitem" class="${classe.trim()}"><svg viewBox="${s.vue}" aria-hidden="true"><path d="${s.chemin}"/></svg>
-        <figcaption><b>${i + 1}</b><span>${nom(c)}</span><small>${formatSuperficie(superficie(c))}</small></figcaption></figure>`;
+      const place = reponse.indexOf(c);
+      const juste = place === i;
+      const ton = juste ? '' : `<em>${place < 0 ? t('jeux.surface-pas-range') : t('jeux.surface-ton-rang', { n: place + 1 })}</em>`;
+      return `<figure role="listitem" class="${juste ? 'juste' : 'faux'}"><svg viewBox="${s.vue}" aria-hidden="true"><path d="${s.chemin}"/></svg>
+        <figcaption><b>${i + 1}</b><span>${nom(c)}</span><small>${formatSuperficie(superficie(c))}</small>${ton}</figcaption></figure>`;
     }).join('')}</div><p class="note jeux-surface-echelle-note">${t('jeux.surface-meme-echelle')}</p>`;
   };
 
@@ -2110,14 +2114,15 @@ export function creerJeux(map, { fermerMenu = () => {}, ouvrirMenu = () => {} } 
         } else if (c === grand) bouton.classList.add('juste');
         else bouton.classList.add('faux');
       });
-      this.montrerSurface(q, juste);
+      // À cinq, le plus grand du globe suit sa place dans le classement donné, comme sa silhouette
+      this.montrerSurface(q, rang ? reponse.indexOf(grand) === bon.length - 1 : juste);
       p.reponseDonnee = { reponse };
       let texte;
       if (rang) {
         // Court : les silhouettes dessous montrent l'ordre (demande du propriétaire du 3 décembre 2026)
         texte = t(juste ? 'jeux.surface-rang-juste' : 'jeux.surface-rang-rate');
         // Les cinq côte à côte, gardés sous la question suivante avec le message
-        this.conclure(juste, texte, echelleSurface(bon, superficie, juste));
+        this.conclure(juste, texte, echelleSurface(bon, superficie, reponse));
         return;
       } else {
         const petit = bon[0];
@@ -2651,8 +2656,8 @@ export function creerJeux(map, { fermerMenu = () => {}, ouvrirMenu = () => {} } 
         const donnee = type === 'surface' ? (reponse ? barrer(avecSurface(reponse)) : passee) : barrer(reponse.map(paysAvecDrapeau).join(' < '));
         const bonne = type === 'surface' ? avecSurface(code) : bon.map(avecSurface).join('<br>');
         lignes = ligne('jeux.ta-reponse', donnee, 'faux') + ligne('jeux.bonne-reponse', bonne, 'juste')
-          + (type === 'surface-rang' ? echelleSurface(bon, superficie, false) : '');
-        this.montrerSurface(q);
+          + (type === 'surface-rang' ? echelleSurface(bon, superficie, reponse ?? []) : '');
+        this.montrerSurface(q, type === 'surface-rang' && Array.isArray(reponse) && reponse.indexOf(bon.at(-1)) === bon.length - 1);
       } else if (type === 'ou-pays' || type === 'ou-ville') {
         const cible = type === 'ou-ville' ? ville(q.ville).position : donnees.parCode.get(code).centre;
         const distance = q.point ? formatDistance(Math.round(q.distance) * 1000) : null;

@@ -122,6 +122,8 @@
   "jeux.court-surface-rang": "Smallest to largest",
   "jeux.surface-rang-aide": "Tap the countries in order; tap one again to remove it.",
   "jeux.surface-meme-echelle": "All at the same scale.",
+  "jeux.surface-ton-rang": "You: {n}",
+  "jeux.surface-pas-range": "Not ranked",
   "jeux.surface-juste": "Right: {grand} is {fois} times the size of {petit}.",
   "jeux.surface-rate": "Wrong: {grand} is {fois} times the size of {petit}.",
   "jeux.surface-rang-juste": "Well ranked!",
