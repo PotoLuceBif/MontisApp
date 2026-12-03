@@ -497,8 +497,9 @@ export function partiesPrincipales(code, multipolygone) {
 
 // Silhouette d'un pays pour un SVG : plan local centré sur le pays (en km), tournée de `angle` degrés, cadrée au plus
 // juste (marge de 12 %) ; `voisins` (contours d'autres pays) se dessinent dans le même plan, et le cadre s'élargit de
-// `recul` fois autour du pays. Rend { vue: 'x y l h', chemin, voisins: [chemins] }
-export function dessinSilhouette(parties, { angle = 0, voisins = [], recul = 1 } = {}) {
+// `recul` fois autour du pays ; `cote` (km) impose la taille du cadre, pour dessiner plusieurs pays à la même échelle
+// (résumé de Surface). Rend { vue: 'x y l h', chemin, voisins: [chemins], cote (km, celui du pays seul) }
+export function dessinSilhouette(parties, { angle = 0, voisins = [], recul = 1, cote: coteImpose = null } = {}) {
   const points = parties.flatMap((p) => p[0]);
   const lng0 = points[0][0];
   const lngs = points.map(([x]) => sansAntimeridien(x, lng0));
@@ -520,10 +521,12 @@ export function dessinSilhouette(parties, { angle = 0, voisins = [], recul = 1 }
   const ys = projetes.map(([, y]) => y);
   const [cx, cy] = [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2];
   const cote = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys), 1) * 1.12 * recul;
+  const cadre = coteImpose ?? cote;
   return {
-    vue: [cx - cote / 2, cy - cote / 2, cote, cote].map(nombre).join(' '),
+    vue: [cx - cadre / 2, cy - cadre / 2, cadre, cadre].map(nombre).join(' '),
     chemin: chemin(parties),
     voisins: voisins.map((v) => chemin(polygones(v))),
+    cote,
   };
 }
 

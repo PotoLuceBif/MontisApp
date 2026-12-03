@@ -1487,6 +1487,20 @@ export function creerJeux(map, { fermerMenu = () => {}, ouvrirMenu = () => {} } 
     return `<svg viewBox="${s.vue}" role="img" aria-label="${t('jeux.silhouette')}">${s.voisins.map((d) => `<path class="voisin" d="${d}"/>`).join('')}<path class="pays" d="${s.chemin}"/></svg>`;
   };
 
+  // Surface à cinq : les pays côte à côte à la même échelle, du plus petit au plus grand, avec leur rang, nom et surface
+  // (demande du propriétaire du 3 décembre 2026 : superposés sur le globe, cinq contours devenaient illisibles)
+  const echelleSurface = (ordre, superficie, juste = true) => {
+    const parties = ordre.map((c) => partiesPrincipales(c, donnees.geometries.get(c)));
+    const cote = Math.max(...parties.map((p) => dessinSilhouette(p).cote));
+    const { nom } = lesNoms();
+    return `<div class="jeux-surface-echelle" role="list">${ordre.map((c, i) => {
+      const s = dessinSilhouette(parties[i], { cote });
+      const classe = i === ordre.length - 1 ? (juste ? ' grand' : ' grand rate') : '';
+      return `<figure role="listitem" class="${classe.trim()}"><svg viewBox="${s.vue}" aria-hidden="true"><path d="${s.chemin}"/></svg>
+        <figcaption><b>${i + 1}</b><span>${nom(c)}</span><small>${formatSuperficie(superficie(c))}</small></figcaption></figure>`;
+    }).join('')}</div><p class="note jeux-surface-echelle-note">${t('jeux.surface-meme-echelle')}</p>`;
+  };
+
   function construireQuestions(reglage) {
     const { mode, zone, sens, longueur } = reglage;
     const couper = (liste) => (longueur === 'complete' ? liste : liste.slice(0, LONGUEUR_COURTE));
@@ -1994,7 +2008,7 @@ export function creerJeux(map, { fermerMenu = () => {}, ouvrirMenu = () => {} } 
     },
 
     // Fin d'une question : score, erreur notée pour la révision, bouton Suivant
-    conclure(juste, texte) {
+    conclure(juste, texte, apres = '') {
       const p = this.en;
       p.repondu = true;
       const q = p.questions[p.indice];
@@ -2015,7 +2029,7 @@ export function creerJeux(map, { fermerMenu = () => {}, ouvrirMenu = () => {} } 
       jeu.corps.querySelectorAll('.jeux-passer').forEach((el) => el.remove());
       jeu.corps.querySelectorAll('.jeux-ou-aide').forEach((el) => el.remove());
       const derniere = p.indice === p.questions.length - 1;
-      const message = `<p class="${juste ? 'jeux-bravo' : 'jeux-rate'}">${texte}</p>`;
+      const message = `<p class="${juste ? 'jeux-bravo' : 'jeux-rate'}">${texte}</p>${apres}`;
       $('.jeux-retour', jeu.corps).innerHTML = message;
       jeu.meta.textContent = t('jeux.meta-question', { n: p.indice + 1, total: p.questions.length, bonnes: p.bonnes, serie: p.serie });
       this.resume();
@@ -2096,12 +2110,15 @@ export function creerJeux(map, { fermerMenu = () => {}, ouvrirMenu = () => {} } 
         } else if (c === grand) bouton.classList.add('juste');
         else bouton.classList.add('faux');
       });
-      this.montrerSurface(q, rang || juste ? null : reponse);
+      this.montrerSurface(q, juste);
       p.reponseDonnee = { reponse };
       let texte;
       if (rang) {
         const ordre = bon.map((c) => paysAvecDrapeau(c)).join(' < ');
         texte = t(juste ? 'jeux.surface-rang-juste' : 'jeux.surface-rang-rate', { ordre });
+        // Les cinq côte à côte, gardés sous la question suivante avec le message
+        this.conclure(juste, texte, echelleSurface(bon, superficie, juste));
+        return;
       } else {
         const petit = bon[0];
         const fois = nombre(superficie(grand) / superficie(petit), 1);
@@ -2109,14 +2126,15 @@ export function creerJeux(map, { fermerMenu = () => {}, ouvrirMenu = () => {} } 
       }
       this.conclure(juste, texte);
     },
-    // Le plus grand en vert (le pays répondu à tort en rouge), les autres posés dessus à vraie taille ; la caméra y va
-    montrerSurface(q, faux = null) {
+    // Le plus grand en vert, en rouge si la réponse est fausse (demande du propriétaire du 3 décembre 2026), les autres
+    // posés dessus à vraie taille ; la caméra y va
+    montrerSurface(q, juste = false) {
       const { bon } = this.ordreSurface(q);
       const grand = bon.at(-1);
       for (const [c, etat] of globe.etats) if (etat !== 'question' && !this.en.paysRepondus.has(c)) globe.marquer(c, null);
-      globe.marquer(grand, 'trouve', { eclat: false });
-      if (faux) globe.marquer(faux, 'rate', { eclat: false });
-      globe.superposer(bon.slice(0, -1), grand);
+      globe.marquer(grand, juste ? 'trouve' : 'rate', { eclat: false });
+      // À cinq, les silhouettes du panneau comparent : sur le globe, le plus grand seul
+      globe.superposer(q.type === 'surface-rang' ? [] : bon.slice(0, -1), grand);
       globe.allerA(grand, 5);
       globe.apresVol(() => globe.pulser(grand, 2));
     },
@@ -2632,7 +2650,8 @@ export function creerJeux(map, { fermerMenu = () => {}, ouvrirMenu = () => {} } 
         tete = `<p class="jeux-consigne">${t(type === 'surface' ? 'jeux.consigne-surface' : 'jeux.consigne-surface-rang')}</p>`;
         const donnee = type === 'surface' ? (reponse ? barrer(avecSurface(reponse)) : passee) : barrer(reponse.map(paysAvecDrapeau).join(' < '));
         const bonne = type === 'surface' ? avecSurface(code) : bon.map(avecSurface).join('<br>');
-        lignes = ligne('jeux.ta-reponse', donnee, 'faux') + ligne('jeux.bonne-reponse', bonne, 'juste');
+        lignes = ligne('jeux.ta-reponse', donnee, 'faux') + ligne('jeux.bonne-reponse', bonne, 'juste')
+          + (type === 'surface-rang' ? echelleSurface(bon, superficie, false) : '');
         this.montrerSurface(q);
       } else if (type === 'ou-pays' || type === 'ou-ville') {
         const cible = type === 'ou-ville' ? ville(q.ville).position : donnees.parCode.get(code).centre;

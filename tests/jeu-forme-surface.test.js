@@ -33,6 +33,14 @@ describe('Forme : silhouette', () => {
     expect(x0).toBeLessThan(0);
     expect(y0).toBeGreaterThan(0);
   });
+  it('même échelle : un cadre imposé, la taille du pays seul rendue', () => {
+    const petit = dessinSilhouette([carre(0, 0, 1)]);
+    const grand = dessinSilhouette([carre(0, 0, 4)]);
+    expect(grand.cote).toBeGreaterThan(3.5 * petit.cote);
+    const meme = dessinSilhouette([carre(0, 0, 1)], { cote: grand.cote });
+    expect(Number(meme.vue.split(' ')[2])).toBeCloseTo(grand.cote, 0);
+    expect(meme.cote).toBeCloseTo(petit.cote);
+  });
   it("tournée d'un demi-tour, le sud-ouest passe en haut à droite", () => {
     const [x0, y0] = premierPoint(dessinSilhouette([carre(0, 0, 2)], { angle: 180 }).chemin);
     expect(x0).toBeGreaterThan(0);
