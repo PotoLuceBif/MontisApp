@@ -1349,9 +1349,23 @@ async function main() {
 
         await page.goto(`${adresse}${ecran.lien ?? ''}`, { waitUntil: 'load' });
         await page.waitForTimeout(ATTENTE_CHARGEMENT);
-        for (const action of ecran.actions) {
-          await action(page);
-          await page.waitForTimeout(600);
+        // Un écran qui échoue est noté (capture de l'état atteint) et la série continue : avant, une seule attente
+        // dépassée arrêtait une série de deux heures
+        let echec = null;
+        try {
+          for (const action of ecran.actions) {
+            await action(page);
+            await page.waitForTimeout(600);
+          }
+        } catch (erreur) {
+          echec = erreur.message.split(String.fromCharCode(10))[0];
+        }
+        if (echec) {
+          await page.screenshot({ path: `${DOSSIER}/${format}-${ecran.nom}.png` }).catch(() => {});
+          rapport.push(`${format}-${ecran.nom}`, `  ÉCHEC ${echec}`);
+          console.log(`${format}-${ecran.nom} : ÉCHEC ${echec}`);
+          await contexte.close();
+          continue;
         }
         await page.waitForTimeout(ecran.actions.length ? 2500 : 0);
         await page.screenshot({ path: `${DOSSIER}/${format}-${ecran.nom}.png` });
