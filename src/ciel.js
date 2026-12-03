@@ -3,6 +3,7 @@
 // derrière lui). Seulement au dézoom, avec le globe jour et nuit. Base des constellations à venir.
 // Voie lactée (15 novembre 2026, demande du propriétaire) : ciel sans pollution lumineuse, un peu exagéré,
 // générée dans un travailleur à la première ouverture du ciel (`voie-lactee-calcul.js`).
+import { requete } from './requete.js';
 import { getMoonIllumination, getMoonPosition, getPosition } from 'suncalc';
 import { couleurEtoile, directionEtoile, eclatEtoile, lireCatalogue, opaciteCiel, projeterDirection, tempsSideral } from './ciel-calcul.js';
 
@@ -19,7 +20,8 @@ export async function chargerImageLune() {
   toile.height = 256;
   const contexte = toile.getContext('2d', { willReadFrequently: true });
   await Promise.all([0, 1].map(async (colonne) => {
-    const reponse = await fetch(`${IMAGES_LUNE}/${colonne}.jpg`);
+    // Avec un délai : en montagne la liaison traîne plus souvent qu'elle ne coupe (requete.js)
+    const reponse = await requete(`${IMAGES_LUNE}/${colonne}.jpg`);
     if (!reponse.ok) throw new Error(`HTTP ${reponse.status}`);
     const image = await createImageBitmap(await reponse.blob());
     contexte.drawImage(image, colonne * 256, 0);

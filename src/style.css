@@ -155,30 +155,27 @@ body:has(#menu-tiroir.ouvert) #barre-haut { left: calc(min(320px, 88vw) + 12px);
 :where(.menu-contenu) input[type='text']:focus { outline: 2px solid var(--accent); border-color: transparent; }
 /* Bouton nu d'un menu : sans classe, ou dont la classe a été vidée (classList.remove laisse class="" : le même bouton
    changeait d'allure après le premier choix, 3 décembre 2026). Jamais dans un sélecteur ni une barre d'onglets */
-.menu-contenu :not(.segments, .fond-parties, .fond-onglets, .relief-bascule, [role='tablist']) > button:is(:not([class]), [class='']) {
+.menu-contenu :not(.segments, .fond-parties, .relief-bascule, [role='tablist']) > button:is(:not([class]), [class='']) {
   height: 36px; margin: 2px 4px 6px 0; padding: 0 12px;
   border: 1px solid var(--bord); border-radius: 8px; background: var(--surface-2); color: var(--texte);
   font: 600 13px var(--police); cursor: pointer;
 }
-.menu-contenu :not(.segments, .fond-parties, .fond-onglets, .relief-bascule, [role='tablist']) > button:is(:not([class]), [class='']):hover { background: var(--survol); }
+.menu-contenu :not(.segments, .fond-parties, .relief-bascule, [role='tablist']) > button:is(:not([class]), [class='']):hover { background: var(--survol); }
 
 /* Contrôles segmentés : onglets, 2D | 3D, thème */
-.segments, .fond-onglets, .relief-bascule {
+.segments, .relief-bascule {
   display: flex; border: 1px solid var(--bord); border-radius: 8px; overflow: hidden;
 }
-.fond-onglets { margin-bottom: 8px; }
 .relief-bascule { margin-bottom: 12px; }
-.segments button, .fond-onglets button, .relief-bascule button {
+.segments button button, .relief-bascule button {
   flex: 1; padding: 8px 0; border: 0; background: var(--surface-2); color: var(--texte);
   font: 600 14px var(--police); cursor: pointer;
 }
-.segments button:hover:not(.actif), .fond-onglets button:hover:not(.actif), .relief-bascule button:hover:not(.actif) { background: var(--survol); }
-.segments button.actif, .fond-onglets button.actif, .relief-bascule button.actif { background: var(--accent); color: var(--accent-texte); }
+.segments button:hover:not(.actif) button:hover:not(.actif), .relief-bascule button:hover:not(.actif) { background: var(--survol); }
+.segments button.actif button.actif, .relief-bascule button.actif { background: var(--accent); color: var(--accent-texte); }
 
 /* Fond de carte */
 .fond-montis-bloc { display: grid; gap: 8px; margin-bottom: 14px; padding-bottom: 14px; border-bottom: 1px solid var(--bord); }
-.fond-montis-entete { display: grid; gap: 2px; }
-.fond-montis-entete strong { color: var(--texte); font-size: 14px; }
 .fond-montis-etat { color: var(--texte-2); font-size: 12px; }
 .fond-montis-modes button { min-height: 40px; }
 .liste-fonds { max-height: 240px; overflow-y: auto; border: 1px solid var(--bord); border-radius: 8px; }
@@ -187,7 +184,6 @@ body:has(#menu-tiroir.ouvert) #barre-haut { left: calc(min(320px, 88vw) + 12px);
 .fond-item:hover { background: var(--survol); }
 .fond-item:has(input:checked) { background: var(--accent-doux); }
 .fond-nom { flex: 1; font-weight: 600; }
-.fond-panneau .fond-onglets button { min-width: 0; padding-inline: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fond-panneau .liste-fonds { max-height: none; }
 .fond-panneau .note { margin: 0 0 8px; }
 .fond-panneau .fond-actuel { margin: 10px 0 0; }
@@ -1234,17 +1230,17 @@ body:has(#menu-tiroir.ouvert) #barre-haut { left: calc(min(352px, 88vw) + 22px);
   font-size: 13px;
 }
 
-.segments, .fond-onglets, .relief-bascule {
+.segments, .relief-bascule {
   border-color: var(--bord);
   border-radius: 10px;
   background: var(--surface-2);
 }
-.segments button, .fond-onglets button, .relief-bascule button {
+.segments button button, .relief-bascule button {
   min-height: 40px;
   padding: 8px 10px;
   font-size: 13px;
 }
-.segments button.actif, .fond-onglets button.actif, .relief-bascule button.actif {
+.segments button.actif button.actif, .relief-bascule button.actif {
   background: var(--accent);
 }
 .fond-item, .rando-item { transition: background 0.15s ease; }
@@ -3599,8 +3595,8 @@ body:has(#menu-tiroir.ouvert) .ski-fiche-recherche { left: calc(min(320px, 88vw)
 :root[data-theme='cyberpunk'] .menu-vue-entete h2 { text-shadow: none; }
 
 /* ===== Détails ===== */
-.segments, .fond-onglets, .relief-bascule { gap: 2px; padding: 3px; }
-.segments button, .fond-onglets button, .relief-bascule button { min-height: 36px; border-radius: 8px; }
+.segments, .relief-bascule { gap: 2px; padding: 3px; }
+.segments button button, .relief-bascule button { min-height: 36px; border-radius: 8px; }
 .menu-ligne, .rando-action-principale { transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease; }
 .menu-ligne:active, .rando-action-principale:active { transform: scale(0.985); }
 
@@ -4860,27 +4856,17 @@ body #barre-onglets #menu-bouton.onglet.onglet { visibility: visible; pointer-ev
 #logo-onglets:hover { filter: brightness(1.12); }
 #logo-onglets:active { transform: scale(0.96); }
 #logo-onglets:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-body.onglets-masques #barre-onglets { display: none; }
 @media (max-width: 700px) {
   #logo-onglets { top: max(10px, env(safe-area-inset-top)); left: 10px; }
   #menu-parametres-bouton { left: 64px; }
   #barre-haut { left: 118px; }
-  body.onglets-masques { height: 100%; }
   body:has(#menu-tiroir.ouvert) #logo-onglets { visibility: hidden; }
 }
 @media (min-width: 701px) {
   #logo-onglets { top: 14px; left: calc(-1 * var(--rail) + 21px); }
   #barre-onglets { padding-top: 74px; }
-  body.onglets-masques { width: 100%; margin-left: 0; }
-  body.onglets-masques #logo-onglets { left: 14px; }
-  body.onglets-masques #menu-parametres-bouton { top: 14px; bottom: auto; left: 72px; }
-  body.onglets-masques #barre-haut { left: 130px; }
 }
 body:is(.jeu-en-cours, .en-visite, :has(.lune-visite, #panorama:not([hidden]), .guidage-poche:not([hidden]))) #logo-onglets { display: none; }
-/* Onglets cachés : plus d'engrenage, le logo seul en haut à gauche (demande du propriétaire du 25 novembre 2026) */
-body.onglets-masques #menu-parametres-bouton { display: none; }
-@media (max-width: 700px) { body.onglets-masques #barre-haut { left: 64px; } }
-@media (min-width: 701px) { body.onglets-masques #barre-haut { left: 72px; } }
 
 /* ===== Transitions des onglets (refonte du 25 novembre 2026) ===== */
 /* Sur téléphone, tout ce qu'ouvre un onglet monte du bas, juste au-dessus de la barre : tiroir et panneaux
@@ -5063,8 +5049,8 @@ body:has(#menu-tiroir.reduit)::before { content: none; }
 @media (max-width: 700px) {
   #menu-tiroir.reduit { top: auto; max-height: none; }
   /* Haut de l'écran : logo, champ de recherche, 2D/3D. Plus d'engrenage (Paramètres est dans Traces) */
-  #menu-parametres-bouton, body.onglets-masques #menu-parametres-bouton { display: none; }
-  #barre-haut, body.onglets-masques #barre-haut { left: 64px; right: 10px; }
+  #menu-parametres-bouton { display: none; }
+  #barre-haut { left: 64px; right: 10px; }
   #recherche, #recherche.ouverte, #recherche.avec-repere:not(.ouverte) {
     position: relative; inset: auto; z-index: auto;
     flex: 1 1 auto; width: auto; min-width: 0;
@@ -5140,10 +5126,10 @@ body.jeu-en-cours #barre-haut { display: none; }
 :is(#menu-vue-carte, #menu-vue-traces) .menu-contenu { grid-column: 1 / -1; padding: 4px 0 2px; animation: vue-entree 0.24s var(--glisse); }
 @media (prefers-reduced-motion: reduce) { :is(#menu-vue-carte, #menu-vue-traces) .menu-contenu { animation: none; } }
 #menu-vue-ciel { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; align-items: start; }
-#menu-vue-ciel > :not(.menu-module, .ciel-visiter) { grid-column: 1 / -1; }
+#menu-vue-ciel > :not(.menu-module) { grid-column: 1 / -1; }
 #menu-vue-ciel > .menu-vue-entete { display: none; }
 #menu-vue-ciel .menu-module { display: contents; }
-.outil-rapide-panneau #menu-vue-ciel :is(.menu-module > .menu-ligne, .ciel-visiter) {
+.outil-rapide-panneau #menu-vue-ciel :is(.menu-module > .menu-ligne) {
   grid-row: 2;
   flex-direction: column; justify-content: center; gap: 6px;
   min-height: 74px; padding: 10px 4px 8px;
@@ -5153,7 +5139,6 @@ body.jeu-en-cours #barre-haut { display: none; }
 }
 .outil-rapide-panneau #menu-vue-ciel :is(.menu-ligne)::after { content: none; }
 .outil-rapide-panneau #menu-vue-ciel .menu-ligne > svg { width: 28px; height: 28px; padding: 5px; }
-.outil-rapide-panneau #menu-vue-ciel .ciel-visiter > img { width: 30px; height: 30px; border-radius: 8px; }
 .outil-rapide-panneau #menu-vue-ciel .menu-ligne.actif { border-color: var(--accent); background: var(--accent-doux); color: var(--accent); box-shadow: none; }
 #menu-vue-ciel .menu-contenu { grid-column: 1 / -1; padding: 4px 0 2px; animation: vue-entree 0.24s var(--glisse); }
 @media (max-width: 700px) {
@@ -5193,7 +5178,6 @@ body.jeu-en-cours #barre-haut { display: none; }
 .fond-parties small:empty { display: none; }
 .fond-partie[hidden] { display: none; }
 .fond-partie > .fond-groupe:first-child { margin-top: 14px; }
-.fond-partie .fond-onglets { margin-bottom: 8px; }
 .fond-partie[data-section="elements"] { padding-top: 6px; }
 
 /* Horizon et vue au sol : « Changer d'endroit », puis bandeau du choix sur la carte */
@@ -5548,7 +5532,7 @@ body.panorama-ciel .outil-rapide-titre .outil-rapide-vignette { width: 24px; hei
 :root[data-theme='cyberpunk'] .menu-sous-titre { color: var(--texte-2); }
 
 /* Sélections discrètes : plus de pavé plein, un fond un peu plus clair et un fin contour d'accent */
-:root[data-theme='cyberpunk'] :is(.segments, .fond-onglets, .relief-bascule) button.actif {
+:root[data-theme='cyberpunk'] :is(.segments, .relief-bascule) button.actif {
   background: color-mix(in srgb, var(--accent) 20%, var(--surface-2));
   color: var(--texte);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 70%, transparent);

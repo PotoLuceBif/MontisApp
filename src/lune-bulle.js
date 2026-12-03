@@ -3,7 +3,7 @@
 // bulle propose, pour la Lune, « Informations » (Soleil et Lune › Lune) et « Visiter la Lune » ; pour le
 // soleil, « Informations » (Soleil et Lune › Soleil), sans visite.
 import { ouvrirSoleilLune } from './soleil-lune.js';
-import { poser, t } from './i18n.js';
+import { poser, surLangue, t } from './i18n.js';
 import { svgLune } from './lune-dessin.js';
 import { getMoonPosition } from 'suncalc';
 import { opaciteCiel, tempsSideral } from './ciel-calcul.js';
@@ -139,6 +139,11 @@ export function initBulleLune(map, ciel) {
         : t('planete.pas-visible');
     }).catch(() => {});
   }
+
+  // Chiffres, missions et visibilité écrits à l'ouverture : réécrits si la langue change, bulle ouverte
+  surLangue(() => {
+    if (!bulle.hidden && astre.startsWith('planete:') && choixLieu.hidden) remplirChiffres(astre.slice('planete:'.length));
+  });
 
   function ouvrir(x, y, quoi, planete = null) {
     astre = quoi;
