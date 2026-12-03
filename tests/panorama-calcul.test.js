@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  passageAstre,
+  passageAstre, surelevation3D,
   angleApparent, choisirEtiquettes, cretesCap, dedoublonner, directionCamera, directionVers, ecartCap, estVisible,
   pointA, pointCardinal, projeter, relierCretes, champHorizontal, choisirDepart, positionUtilisable,
   refraction, hauteurApparente, trajetAstre, profilHorizon, leverCoucherReels, pasRayon, poidsZones,
@@ -383,5 +383,18 @@ describe('boussole', () => {
     const c = lisserCap(359, 1, 1000);
     expect(c < 2 || c > 358).toBe(true);
     expect(lisserCap(null, 370, 16)).toBe(10);
+  });
+});
+
+describe('Horizon : hauteur de la caméra 3D', () => {
+  it('sur le plat, 4 m', () => {
+    expect(surelevation3D(830, [830, 831, 829, 832])).toBe(4);
+  });
+  it('sur une pente, au-dessus du versant proche', () => {
+    expect(surelevation3D(830, [835, 842, 838])).toBe(14);
+  });
+  it('jamais plus de 20 m, et les lectures manquantes ignorées', () => {
+    expect(surelevation3D(830, [900, Number.NaN])).toBe(20);
+    expect(surelevation3D(830, [])).toBe(4);
   });
 });

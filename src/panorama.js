@@ -16,14 +16,15 @@ import { chargerSommets, chargerRelief, DISTANCE_MAX } from './panorama-donnees.
 import {
   passageAstre,
   angleApparent, champHorizontal, choisirDepart, choisirEtiquettes, cretesCap, leverCoucherReels, profilHorizon, trajetAstre, directionCamera, ecartCap, estVisible,
-  importanceSommet, pointA, pointCardinal, projeter, relierCretes, declinaisonMagnetique, roulisCamera, lisserCap, directionVers,
+  importanceSommet, pointA, pointCardinal, projeter, relierCretes, declinaisonMagnetique, roulisCamera, lisserCap, directionVers, surelevation3D,
 } from './panorama-calcul.js';
 
 const HAUTEUR_YEUX = 2; // m au-dessus du relief
 const VISEE = 3000; // m : point visé par la caméra 3D, dans la direction du regard
-// En 3D, l'œil passe 20 m au-dessus des yeux : sur une pente, le versant tout proche, dessiné en tuiles grossières,
-// remplissait le bas de l'écran. La visibilité des sommets reste calculée à hauteur d'homme ; la caméra, elle, à 2 m
-const SURELEVATION_3D = 20;
+// En 3D, l'œil passe un peu au-dessus des yeux (4 à 20 m selon la pente, `surelevation3D`) : sur une pente, le versant
+// tout proche, dessiné en tuiles grossières, remplissait le bas de l'écran. La visibilité des sommets reste calculée à
+// hauteur d'homme
+const SURELEVATION_3D = 20; // tant que le relief autour n'est pas lu
 const INCLINAISON_MIN = -40;
 const INCLINAISON_MAX = 35;
 const INCLINAISON_MAX_CIEL = 88; // vue au sol de Soleil et Lune : on lève les yeux jusqu'au zénith
@@ -388,8 +389,8 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
     elements.forEach((e) => remplirEtiquette(e));
   }, ['langue', 'unites', '*']);
 
-  // Hauteur d'où l'on regarde : les yeux, un peu plus haut en 3D (SURELEVATION_3D)
-  const yeuxVue = () => (mode === '3d' ? observateur.camera + SURELEVATION_3D : observateur.altitude);
+  // Hauteur d'où l'on regarde : les yeux, un peu plus haut en 3D (surelevation3D, selon la pente)
+  const yeuxVue = () => (mode === '3d' ? observateur.camera + (observateur.surelevation ?? SURELEVATION_3D) : observateur.altitude);
 
   // ---------- Regard ----------
   function regard() {
@@ -609,7 +610,7 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
       let ouvert = false;
       for (const p of ligne.points) {
         const q = Math.abs(ecartCap(p.cap, vue.cap)) <= demi
-          // Depuis les vrais yeux, ceux du calcul : en 3D, la caméra est 20 m plus haut (SURELEVATION_3D) et une crête
+          // Depuis les vrais yeux, ceux du calcul : en 3D, la caméra est 4 à 20 m plus haut (surelevation3D) et une crête
           // proche, vue de là, tombait loin sous l'horizon (la ligne plongeait jusqu'au premier plan)
           ? projeter(p.cap, angleApparent(p.h - observateur.altitude, p.d, { courbure }), vue)
           : null;
@@ -1047,6 +1048,16 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
         observateur.altitude = solLu + HAUTEUR_YEUX;
         observateur.camera = Math.max(observateur.camera, observateur.altitude);
       }
+      // Relief tout proche, pour la hauteur de la caméra 3D : 16 caps à 30, 60 et 120 m
+      const autour = [];
+      for (let i = 0; i < 16; i += 1) {
+        for (const d of [30, 60, 120]) {
+          const p = pointA(observateur, i * 22.5, d);
+          autour.push(relief(p.lng, p.lat, d));
+        }
+      }
+      observateur.surelevation = surelevation3D(observateur.sol, autour);
+      derniereCamera = '';
       await calculerSommets(donnees.sommets, signal);
       if (signal.aborted) return;
       const finCretes = calculerCretes(signal);
