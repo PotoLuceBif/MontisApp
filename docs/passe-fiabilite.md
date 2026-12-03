@@ -46,6 +46,15 @@ Reproduit au Brévent : à certains caps, la ligne d'horizon plongeait jusqu'au 
 
 Vérifié sur 720 caps depuis le Brévent, Chamonix, l'Aiguille du Midi, Argentière, le Semnoz, Annecy et la Vallée Blanche : plus aucun saut d'horizon de plus de 1,5° entre deux caps voisins (sauf un vrai bord d'épaulement au Brévent), environ 1,3 s de calcul par lieu sur ordinateur.
 
+## Nouveautés du 28 novembre au 3 décembre (passe du 3 décembre 2026, branche robustesse-nouveautes)
+
+Parcours `nouveautes` de `scripts/parcours.mjs` (planètes et Espace, jeux Forme et Surface, sortie libre : 10 écrans, téléphone et ordinateur, normal, coupé puis rétabli, lent, anglais). Aucune erreur JavaScript, rien de figé ni de chargement sans fin en réseau coupé ou lent.
+- Textes qui ne suivaient pas la langue : type de la sortie libre en tête de son panneau, chiffres, missions et visibilité de la bulle d'une planète.
+- Lune de la NASA (bande Espace, flèche de la Lune, ciel) demandée sans délai : passe par `requete()`.
+- Écran `espace-jupiter` qui attendait la ligne de visibilité, remplacée par « Vérifier ».
+- Ménage : 16 clés de traduction et 4 classes CSS mortes retirées (anciens onglets du fond de carte, anciennes cartes d'Explorer, barre d'onglets masquable).
+- Écartés : textes d'une partie de jeu ou du résumé de fin d'une sortie (Paramètres pas atteignables pendant ces écrans), résultats de Photon (noms de lieux).
+
 ## Écartés (faux positifs)
 
 Noms propres et textes des services officiels (bulletins, FFVL) restés en français ; changement de langue pendant une boîte de dialogue ou une partie de jeu (impossible : Paramètres n'est pas atteignable) ; « Calcul… » de l'eau sur réseau lent (jusqu'à 40 s, quatre serveurs Overpass, puis message et Réessayer) ; Horizon sur réseau lent (plus de 40 s de chargement, normal à 4 s par requête).
