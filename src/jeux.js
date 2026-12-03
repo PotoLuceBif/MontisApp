@@ -2553,6 +2553,12 @@ export function creerJeux(map, { fermerMenu = () => {}, ouvrirMenu = () => {} } 
       p.resultat = { bonnes, total, duree, nouveau, ancien, ecartMoyen };
       p.ratesSeulement = p.ratees.length > 0;
       this.ecranFin();
+      // Surface : on arrive sur la revue des erreurs (« Retour au résultat » donne le score), la liste des questions
+      // ratées, cinq pays par ligne, ne se lisait pas (demande du propriétaire du 3 décembre 2026)
+      if (mode === 'surface' && p.ratees.length) {
+        this.revue(0);
+        return;
+      }
       if (mode === 'revision' || p.erreursSeules) return;
       if (!liste || p.ratees.length < p.codesZone.length) this.cadrerPartie();
     },
@@ -2570,7 +2576,8 @@ export function creerJeux(map, { fermerMenu = () => {}, ouvrirMenu = () => {} } 
       const jeuFleuves = mode === 'fleuves';
       const libelleManque = (q) => {
         if (q.type === 'ou-fleuve' || q.type === 'fleuve') return lesFleuves().nom(q.fleuve);
-        if (q.type === 'surface' || q.type === 'surface-rang') return q.codes.map(paysAvecDrapeau).join(' · ');
+        // Surface : le numéro de l'erreur (cinq pays sur une ligne débordaient)
+        if (q.type === 'surface' || q.type === 'surface-rang') return t('jeux.erreur-n', { n: manques.indexOf(q) + 1, total: manques.length });
         if (q.type === 'ou-ville') return `<img src="${drapeau(q.code)}" alt="">${nomVille(q.ville)}`;
         if (q.type === 'capitale' || q.type === 'capitale-pays') return `${paysAvecDrapeau(q.code)} · ${capitale(q.code)}`;
         return paysAvecDrapeau(q.code);
@@ -2676,10 +2683,13 @@ export function creerJeux(map, { fermerMenu = () => {}, ouvrirMenu = () => {} } 
         const { superficie, bon } = this.ordreSurface(q);
         const avecSurface = (c) => `${paysAvecDrapeau(c)} <small>${formatSuperficie(superficie(c))}</small>`;
         tete = `<p class="jeux-consigne">${t(type === 'surface' ? 'jeux.consigne-surface' : 'jeux.consigne-surface-rang')}</p>`;
-        const donnee = type === 'surface' ? (reponse ? barrer(avecSurface(reponse)) : passee) : barrer(reponse.map(paysAvecDrapeau).join(' < '));
+        const donnee = type === 'surface' ? (reponse ? barrer(avecSurface(reponse)) : passee) : Array.isArray(reponse) ? barrer(reponse.map(paysAvecDrapeau).join(' < ')) : passee;
         const bonne = type === 'surface' ? avecSurface(code) : bon.map(avecSurface).join('<br>');
-        lignes = ligne('jeux.ta-reponse', donnee, 'faux') + ligne('jeux.bonne-reponse', bonne, 'juste')
-          + (type === 'surface-rang' ? echelleSurface(bon, superficie, reponse ?? []) : '');
+        // À cinq, les silhouettes disent tout (bonne place, rang donné) : pas de lignes « Ta réponse » toute barrée et
+        // « Bonne réponse » en double (demande du propriétaire du 3 décembre 2026)
+        lignes = type === 'surface-rang'
+          ? echelleSurface(bon, superficie, Array.isArray(reponse) ? reponse : [])
+          : ligne('jeux.ta-reponse', donnee, 'faux') + ligne('jeux.bonne-reponse', bonne, 'juste');
         this.montrerSurface(q, type === 'surface-rang' && Array.isArray(reponse) && reponse.indexOf(bon.at(-1)) === bon.length - 1);
       } else if (type === 'ou-pays' || type === 'ou-ville') {
         const cible = type === 'ou-ville' ? ville(q.ville).position : donnees.parCode.get(code).centre;
