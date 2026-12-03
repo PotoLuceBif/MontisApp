@@ -143,13 +143,23 @@ describe('pentes concernées', () => {
       { masque: 0b1, min: 2200, max: null, niveau: 3 },
       { masque: 0b10000, min: null, max: 1800, niveau: 2 },
       { masque: 0b100, min: null, max: null, niveau: 3 },
+      // Chaque tranche, toutes orientations, en léger
+      { masque: 255, min: null, max: 2000, niveau: 2, leger: true },
+      { masque: 255, min: 2000, max: null, niveau: 3, leger: true },
     ]);
   });
 
   it('sans problème, garde les orientations de Météo-France à l’altitude du niveau le plus fort', () => {
     const niveaux = [{ niveau: 2, min: null, max: 1700 }, { niveau: 3, min: 1700, max: null }];
-    expect(zonesExposees({ ...base, niveaux, orientations: ['N', 'NW'] })).toEqual([{ masque: 0b10000001, min: 1700, max: null, niveau: 3 }]);
-    expect(zonesExposees({ ...base, niveaux: [{ niveau: 2, min: null, max: null }], orientations: ['S'] })).toEqual([{ masque: 0b10000, min: null, max: null, niveau: 2 }]);
+    expect(zonesExposees({ ...base, niveaux, orientations: ['N', 'NW'] })).toEqual([
+      { masque: 0b10000001, min: 1700, max: null, niveau: 3 },
+      { masque: 255, min: null, max: 1700, niveau: 2, leger: true },
+      { masque: 255, min: 1700, max: null, niveau: 3, leger: true },
+    ]);
+    expect(zonesExposees({ ...base, niveaux: [{ niveau: 2, min: null, max: null }], orientations: ['S'] })).toEqual([
+      { masque: 0b10000, min: null, max: null, niveau: 2 },
+      { masque: 255, min: null, max: null, niveau: 2, leger: true },
+    ]);
     expect(zonesExposees({ ...base })).toEqual([]);
     expect(zonesExposees(null)).toEqual([]);
   });

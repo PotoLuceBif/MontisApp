@@ -115,7 +115,7 @@ export function pixelsTuile({ pentes, orientations, cote, genre, taille = 256, g
       pixels[i] = couleur[0];
       pixels[i + 1] = couleur[1];
       pixels[i + 2] = couleur[2];
-      pixels[i + 3] = 255;
+      pixels[i + 3] = couleur[3] ?? 255;
     }
   }
   return pixels;
@@ -135,24 +135,33 @@ export function exposee(zones, orientation, pente, altitude) {
 // la pente n'est pas exposée. Les pentes du bulletin se peignent à la couleur de ce niveau (demande du propriétaire du
 // 3 décembre 2026 : une couleur unie pour repérer les pentes, plutôt que celles des classes de pente)
 export function niveauExpose(zones, orientation, pente, altitude) {
-  if (!(pente >= SEUILS_PENTE[0]) || !Number.isFinite(orientation)) return -1;
+  return expositionPente(zones, orientation, pente, altitude)?.niveau ?? -1;
+}
+// Même chose avec `leger` : la pente n'est touchée que par une tranche du bulletin (pas par un problème d'avalanche),
+// peinte plus pâle. Le niveau le plus fort l'emporte ; à niveau égal, la zone marquée. null : pas exposée
+export function expositionPente(zones, orientation, pente, altitude) {
+  if (!(pente >= SEUILS_PENTE[0]) || !Number.isFinite(orientation)) return null;
   const bit = 1 << secteur(orientation);
-  let niveau = -1;
-  for (const { masque, min, max, niveau: n } of zones) {
-    if ((masque & bit) !== 0 && (min == null || altitude >= min) && (max == null || altitude <= max)) niveau = Math.max(niveau, n ?? 0);
+  let meilleure = null;
+  for (const { masque, min, max, niveau: n, leger } of zones) {
+    if ((masque & bit) === 0 || (min != null && altitude < min) || (max != null && altitude > max)) continue;
+    const niveau = n ?? 0;
+    if (!meilleure || niveau > meilleure.niveau || (niveau === meilleure.niveau && meilleure.leger && !leger)) meilleure = { niveau, leger: Boolean(leger) };
   }
-  return niveau;
+  return meilleure;
 }
 // Couleurs de l'échelle européenne des risques d'avalanche (EAWS), 1 à 5
 export const COULEURS_RISQUE = { 1: [204, 255, 102], 2: [255, 255, 0], 3: [255, 153, 0], 4: [255, 0, 0], 5: [150, 0, 0] };
 
 // Zones écrites dans l'adresse des tuiles : « 7-1700-x_224-x-2400 » (x : pas de borne), suivies du niveau s'il est connu
 // (« 7-1700-x-3 »)
-export const zonesVersTexte = (zones) => zones.map(({ masque, min, max, niveau }) => [masque, min ?? 'x', max ?? 'x', ...(niveau ? [niveau] : [])].join('-')).join('_');
+// et d'un « l » pour une zone légère (« 255-x-2000-1-l »)
+export const zonesVersTexte = (zones) => zones.map(({ masque, min, max, niveau, leger }) => [masque, min ?? 'x', max ?? 'x', ...(niveau ? [niveau] : []), ...(niveau && leger ? ['l'] : [])].join('-')).join('_');
 
 export function zonesDepuisTexte(texte) {
   const borne = (v) => (v === 'x' ? null : Number(v));
   return String(texte ?? '').split('_').map((zone) => zone.split('-'))
-    .filter((parts) => (parts.length === 3 || (parts.length === 4 && /^[1-5]$/.test(parts[3]))) && /^\d+$/.test(parts[0]) && parts.slice(1, 3).every((v) => v === 'x' || /^\d+$/.test(v)))
-    .map(([masque, min, max, niveau]) => ({ masque: Number(masque) & 255, min: borne(min), max: borne(max), ...(niveau ? { niveau: Number(niveau) } : {}) }));
+    .filter((parts) => (parts.length === 3 || (parts.length >= 4 && parts.length <= 5 && /^[1-5]$/.test(parts[3]) && (parts.length === 4 || parts[4] === 'l')))
+      && /^\d+$/.test(parts[0]) && parts.slice(1, 3).every((v) => v === 'x' || /^\d+$/.test(v)))
+    .map(([masque, min, max, niveau, leger]) => ({ masque: Number(masque) & 255, min: borne(min), max: borne(max), ...(niveau ? { niveau: Number(niveau) } : {}), ...(leger ? { leger: true } : {}) }));
 }

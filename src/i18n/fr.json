@@ -2182,7 +2182,7 @@
   "bulletin.pied": "Textes du service officiel, dans sa langue. Ce bulletin décrit le massif, pas ta pente : Montis aide à préparer, il ne décide pas à ta place.",
   "bulletin.lire-officiel": "Lire le bulletin officiel",
   "bulletin.carte-voir": "Voir ces pentes sur la carte",
-  "bulletin.carte-aide": "Pentes de 30° et plus aux orientations et altitudes du bulletin, à la couleur de leur niveau de risque. Plus bas, une avalanche part rarement, mais elle peut y arriver.",
+  "bulletin.carte-aide": "Toutes les pentes de 30° et plus, à la couleur du niveau de risque de leur altitude ; plus marquées aux orientations des problèmes décrits par le bulletin. Plus bas, une avalanche part rarement, mais elle peut y arriver.",
   "bulletin.carte-masquer": "Retirer ces pentes de la carte",
   "bulletin.pastille": "Pentes du bulletin",
   "elements.abris": "Abris",

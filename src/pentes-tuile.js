@@ -1,6 +1,6 @@
 // Tuile de pente ou d'orientation calculée depuis les tuiles de relief (Terrain Tiles, celles de la 3D
 // et des zones hors ligne). Utilisé par le travailleur de pentes-travail.js, ou directement en repli.
-import { altitudesTerrarium, celluleMercator, COULEURS_RISQUE, couleurPente, grillePentes, niveauExpose, pixelsTuile } from './pente-calcul.js';
+import { altitudesTerrarium, celluleMercator, COULEURS_RISQUE, couleurPente, expositionPente, grillePentes, pixelsTuile } from './pente-calcul.js';
 
 const MODELE = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png';
 // Relief au zoom 13 (environ 13 m par pixel dans les Alpes), le plus fin des zones hors ligne ;
@@ -85,10 +85,12 @@ async function calculerTuile(zr, z, x, y, genre, annulee, zones) {
   });
   // Pentes exposées : celles du bulletin, à la couleur de leur niveau de risque (celles des pentes sans niveau connu)
   if (genre === 'exposees') {
+    // Pentes touchées par une seule tranche du bulletin (pas par un problème d'avalanche) : plus pâles
     const couleurDe = (k) => {
-      const niveau = niveauExpose(zones, orientations[k], pentes[k], altitude(k % cote, Math.floor(k / cote)));
-      if (niveau < 0) return null;
-      return COULEURS_RISQUE[niveau] ?? couleurPente(pentes[k]);
+      const e = expositionPente(zones, orientations[k], pentes[k], altitude(k % cote, Math.floor(k / cote)));
+      if (!e) return null;
+      const couleur = COULEURS_RISQUE[e.niveau] ?? couleurPente(pentes[k]);
+      return e.leger ? [...couleur, 115] : couleur;
     };
     return pixelsTuile({ pentes, orientations, cote, genre: 'pentes', couleurDe });
   }
