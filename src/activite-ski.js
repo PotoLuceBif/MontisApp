@@ -143,7 +143,10 @@ function creerSkiPiste(map, { fermerMenu = () => {} } = {}) {
 
   // ---------- Panneau du menu ----------
   const panneau = el('div', 'rando ski');
+  // Même ordre que les autres activités (3 décembre 2026) : partir, puis trouver une station
   panneau.innerHTML = `
+    <button type="button" class="para-bouton parcours-sortie-libre"><i aria-hidden="true"></i><span ${ti('sortie-libre.demarrer')}>${t('sortie-libre.demarrer')}</span></button>
+    <h4 class="activite-titre" ${ti('ski.trouver-station')}>${t('ski.trouver-station')}</h4>
     <label class="ski-champ">
       ${ICONE_RECHERCHE}
       <input type="text" class="rando-champ" ${ta('placeholder', 'ski.placeholder')}
@@ -166,7 +169,6 @@ function creerSkiPiste(map, { fermerMenu = () => {} } = {}) {
         </button>
       </div>
     </div>
-    <button type="button" class="para-bouton parcours-sortie-libre"><i aria-hidden="true"></i><span ${ti('sortie-libre.demarrer')}>${t('sortie-libre.demarrer')}</span></button>
     <p class="note rando-aide" role="status" aria-live="polite" hidden></p>
     <div class="rando-liste ski-zone-liste" role="listbox" ${ta('aria-label', 'ski.de-la-zone')} hidden></div>
     <p class="note ski-credits" ${ti('ski.credits')}>${t('ski.credits')}</p>
@@ -700,20 +702,16 @@ export function creerActiviteSki(map, outils) {
   }
 
   // Les pentes s'allument avec le ski de rando, et s'éteignent en le quittant si c'est lui qui les a allumées
-  function allumerPentes() {
-    if (etat.pentes?.choix() !== 'aucune') return;
-    etat.pentes.choisir('pentes');
-    ecrire(CLE_PENTES_AUTO, true);
-  }
   function rendrePentes() {
     if (!lire(CLE_PENTES_AUTO, false)) return;
     ecrire(CLE_PENTES_AUTO, false);
     if (etat.pentes?.choix() === 'pentes') etat.pentes.choisir('aucune');
   }
 
+  // Plus d'allumage d'office des pentes (3 décembre 2026, « les pentes qui s'activent dès que tu es sur ski de
+  // rando ») : l'interrupteur est dans la section Conditions. rendrePentes éteint encore celles allumées avant.
   function demarrer() {
     courant().activer();
-    if (pratique === 'skirando') allumerPentes();
   }
   function arreter() {
     courant().desactiver();

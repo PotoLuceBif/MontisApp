@@ -6,6 +6,8 @@ import { ECHELLE_SAC } from './parcours-analyse.js';
 import { cheminSurReseau, creerReseau, dureeSkiRando } from './skirando-calcul.js';
 import { creerZoneSkitour } from './skirando-itineraires.js';
 import { creerAvalanchesIci } from './skirando-avalanches.js';
+import { etat } from './options-carte.js';
+import { t, ti } from './i18n.js';
 
 export const COULEUR_SKIRANDO = '#8fd3ff';
 
@@ -47,7 +49,25 @@ export function creerSkiRando(map, outils) {
       return zone;
     },
     avantCreation: () => zone?.preparer(),
-    sections: () => [avalanches.section],
+    titreSection: 'activite.conditions',
+    // Les pentes ne s'allument plus d'office avec le ski de rando (3 décembre 2026) : un interrupteur ici
+    sections: () => [avalanches.section, interrupteurPentes()],
     crochets: () => ({ activer: avalanches.activer, desactiver: avalanches.desactiver }),
   }, outils);
+}
+
+// Pentes de 30° et plus (celles de Carte › Relief), à allumer depuis la section Conditions ; suit leur pastille
+function interrupteurPentes() {
+  const option = document.createElement('label');
+  option.className = 'option-case skirando-pentes';
+  option.innerHTML = `<input type="checkbox"> <span ${ti('skirando.pentes-carte')}>${t('skirando.pentes-carte')}</span><small ${ti('skirando.pentes-carte-detail')}>${t('skirando.pentes-carte-detail')}</small>`;
+  const caseP = option.querySelector('input');
+  const maj = () => { caseP.checked = etat.pentes?.choix() === 'pentes'; };
+  caseP.addEventListener('change', () => {
+    etat.pentes?.choisir(caseP.checked ? 'pentes' : 'aucune');
+    maj();
+  });
+  window.addEventListener('montis:pentes-change', maj);
+  maj();
+  return option;
 }

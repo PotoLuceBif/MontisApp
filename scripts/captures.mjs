@@ -507,6 +507,11 @@ const ECRANS = [
   { nom: 'parapente-balise-profil', simuler: true, actions: [...SITES, clic('#menu-bouton'), vue({ center: [6.6, 45.5], zoom: 9 }), toucherObjet('balises-vent-pastilles', 'id', 'ffvl-'), attendre('.bf-raccourcis .point-lien'), clicVisible('.bf-raccourcis .point-lien'), attendre('#vent-vue-profil-onglet'), (p) => p.waitForTimeout(1500), clic('#vent-vue-profil-onglet'), (p) => p.waitForTimeout(3000)] },
   { nom: 'randonnee', actions: [module('rando')] },
   { nom: 'velo', actions: [module('velo')] },
+  // Panneaux d'activité en sections (3 décembre 2026) : le bas de chaque panneau
+  { nom: 'activite-velo-bas', actions: [module('velo'), attendre('.parcours-importer'), defiler('.pc-entrees'), (p) => p.waitForTimeout(800)] },
+  { nom: 'activite-skirando-haut', actions: [vue(ARGENTIERE), module('ski'), attendre('.ski-pratiques'), clic('.ski-pratiques [data-pratique="skirando"]'), (p) => p.waitForTimeout(3000)] },
+  { nom: 'activite-skirando-bas', actions: [vue(ARGENTIERE), module('ski'), attendre('.ski-pratiques'), clic('.ski-pratiques [data-pratique="skirando"]'), (p) => p.waitForTimeout(3000), defiler('.skirando-pentes'), (p) => p.waitForTimeout(800)] },
+
   { nom: 'ski', actions: [module('ski')] },
   // Ski de rando (lot 3.3) : choix de la pratique, pentes allumées d'office, bulletin du massif au centre
   { nom: 'ski-rando', actions: [vue(ARGENTIERE), module('ski'), attendre('.ski-pratiques'), clic('.ski-pratiques [data-pratique="skirando"]'), (p) => p.waitForTimeout(4000)] },
