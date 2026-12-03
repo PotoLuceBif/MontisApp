@@ -138,3 +138,15 @@ Fluidité et temps de la carte : différences dans le bruit de mesure. **Constat
 **R.4 Aides** : « ? » au trait sur le profil du vent, les plafonds et la rose du bulletin (`aide.js`). **R.5 Bienvenue** : « Montis en 20 secondes », onglets dépliables sur leurs sous-sections (`bienvenue.js`). **R.6 Revue** : série complète (306 écrans par format), sans erreur JavaScript ; nom de station en visite et sélecteur Piste · Ski de rando corrigés.
 
 Publiée sur montis-alpha et poussée sur GitHub (`developpement`) le 27 novembre 2026, le compte GitHub du propriétaire étant de nouveau accessible.
+
+## Du 28 novembre au 3 décembre 2026 (branche planetes, fusionnée le 3 décembre)
+
+**Jeux.** Forme (silhouette d'un pays, quatre choix ou nom à taper) et Surface (le plus grand de deux, ou cinq à ranger), avec vols de caméra (`camera` du globe : zoom calculé sans marge, centre au milieu Mercator). Surface : le plus grand en rouge après une erreur ; à cinq, silhouettes côte à côte à la même échelle, chacune verte ou rouge selon sa place avec le rang donné (« Toi : 3 »), un appui pose un pays sur le plus grand ; la question répondue reste affichée, « Question suivante » mène à la suite (exception à la règle du 17 novembre, pour ce seul mode) ; fin de partie sur la revue des erreurs, score et Recommencer en tête. Géographie en tuiles, éclairage de la Terre dans « Plus d'options », fiche d'un pays à mi-écran sur téléphone, point culminant placé dans le pays (`pointDansPays`, ancrage du triangle sur le sommet).
+
+**Espace (lot 1).** Planètes rendues comme des photos (textures de Solar System Scope, éclairage Lommel-Seeliger, anneaux de Saturne à leur vraie ouverture), bulle d'une planète (jour, année, lunes, température, missions), « Visible cette nuit ? Vérifier » depuis ta position ou une ville cherchée (`planete-lieu.js`). Bande « Dans l'espace » de Plus › Espace ; Soleil (photo au filtre calculée) et vraie Lune dans ses cartes. Recherche des planètes dans la barre de recherche. Flèche de la Lune au bord de l'écran avec la vraie Lune. Logos Espace, Jeux et Horizon redessinés.
+
+**Horizon fiabilisé.** Boussole au vrai nord (déclinaison magnétique), lissée, roulis suivi en Caméra, recalage gardé ; position fraîche et précise (±150 m), suivie ; caméra en pleine HD. Yeux à 2 m du relief au zoom 13 sur 2 km (au zoom 12, lissé, on regardait 10 à 15 m trop haut), caméra 3D de 4 à 20 m selon la pente (`surelevation3D`), bâtiments 3D cachés, crêtes gardées quand les sommets ne répondent pas.
+
+**Activités.** Sortie libre (enregistrer une sortie sans parcours, Randonnée, Vélo et Ski de piste ; position vérifiée avant le départ ; reprise au démarrage après une coupure). Panneaux d'activité en sections titrées (Préparer, Sur la carte ou Conditions, Mes parcours, À propos). Pentes du bulletin à la couleur de leur niveau de risque, chaque tranche d'altitude du bulletin comprise.
+
+**Interface.** Carte et Traces en tuiles, « Créer un parcours » dans Traces ; boutons de menu qui gardaient leur cadre au premier affichage (`class=""` après un choix) ; couture de l'ombrage de la Lune comblée par la tuile parente.
