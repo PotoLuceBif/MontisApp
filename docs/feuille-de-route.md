@@ -61,7 +61,9 @@ La grande majorité du plan est faisable avec la stack actuelle et des sources g
 - **Phase 2, revoir ses sorties :** 2.1 Import et Mes traces · 2.2 Vue d'une sortie · 2.3 Curseur et lecture · 2.4 Le contexte de la sortie.
 - **Phase 3, nouvelles pratiques :** 3.0 Itinéraire de randonnée · 3.3 Ski de rando · 3.5 Thermiques et plafond · 3.13 Retouches de l'éditeur · 3.14 Mode guidage.
 - **Phase 4, effets « waouh » :** 4.1 Horizon · 4.5 Partage par lien · 4.7 Soleil et Lune · 4.10 Visiter la Lune.
-- **Hors phase :** 0.8 Performance · 0.9 Le fond Montis · 0.10 Ménage · 2.0 Balises et terrains FFVL · 3.9 Géologie · 3.10 Fonds topo · Jeux P.4a Géographie et P.4b Où est-ce ?.
+- **Hors phase :** 0.8 Performance · 0.9 Le fond Montis · 0.10 Ménage · 2.0 Balises et terrains FFVL · 3.9 Géologie · 3.10 Fonds topo · Jeux P.4a Géographie, P.4b Où est-ce ?, P.4c Forme et Surface, P.4f Fleuves · E.1 Espace · sortie libre (enregistrer sans parcours) · Horizon fiabilisé.
+
+*État au 3 décembre 2026 :* passe qualité commencée (B.1 et B.2 sur les écrans de la refonte et sur les nouveautés, voir `docs/passe-fiabilite.md`) ; restent les essais sur appareils, la clarté (B.3), trois choix d'accessibilité (B.4) et la recette (B.5).
 
 *État au 27 novembre 2026 :* tout ce qui était prévu pour la 1.0 beta est fait (phase 2, partage, lot 0.8), et la refonte de l'interface est fusionnée. Reste la grande passe qualité (B.1 à B.5) avant la beta.
 
@@ -147,6 +149,15 @@ Chaque lot ajoute des pratiques à une activité existante (voir « Structure de
 - [ ] **3.2 Raquettes.** Pentes, bulletin d'avalanche et enneigement allumés par défaut, vitesse adaptée.
 - [ ] **3.4 Hors-piste.** Pentes au-dessus et autour des domaines, orientation, avalanches ; mention de prudence renforcée.
 - [ ] **3.7 Deltaplane, paramoteur, speed riding.** Mêmes données que le parapente, réglages propres : finesse et vitesse pour le delta, espaces aériens et terrains plats pour le paramoteur, pentes et neige pour le speed riding.
+
+### Espace (après la beta)
+
+Décidé avec le propriétaire le 2 décembre 2026 (trois lots), complété le 3 décembre (système solaire). Le fond spatial qui fait rêver : à faire bien ou pas du tout.
+
+- [x] **E.1 Espace** (fait le 2 décembre 2026, détail dans `docs/historique.md`). Carte « Espace » de Plus (ex-Globe), bande « Dans l'espace » (Soleil, Lune, sept planètes, galaxies, chacun avec sa photo) ; un appui tourne la caméra vers l'astre et ouvre sa fiche (distance, taille, jour, année, lunes, température, missions) ; « Visible cette nuit ? Vérifier » depuis ta position ou une ville cherchée.
+- [ ] **E.2 Système solaire** (idée du propriétaire du 3 décembre 2026). Un **voyage**, pas un schéma : on part de sa montagne, on recule jusqu'au globe, puis la Terre devient un point, l'orbite de la Lune apparaît, puis celles des planètes, le Soleil au centre, sans coupure. Planètes à leur vraie position du moment (`positionHeliocentrique`, déjà là) avec leurs textures ; curseur du temps pour faire tourner le système (Mercure qui file, Saturne qui bouge à peine, l'alignement d'une date) ; un appui sur une planète s'en approche et ouvre sa fiche. *Échelle tassée et assumée* (distances comprimées, planètes agrandies), comme la Lune et les galaxies du ciel : à l'échelle réelle, tout serait vide. *Technique :* MapLibre ne connaît que la Terre : une vue dessinée à part (comme le ciel), avec un passage fluide depuis le globe ; c'est le gros du lot.
+- [ ] **E.3 Visiter une planète.** Vue plein écran, la planète en grand, une boule photo qu'on tourne au doigt et qu'on zoome en pinçant, sans relief ; Saturne et ses anneaux sous tous les angles ; Jupiter avec ses quatre grandes lunes à leur place. Textures plus fines (environ 200 Ko par planète), chargées seulement à la visite. Peut partir du système solaire (E.2) : on touche une planète, on y va.
+- [ ] **E.4 Jeu Espace**, dans Jeux : « Trouve la planète » (on te la nomme, tu la touches dans le ciel ou le système solaire), ou la reconnaître à sa photo.
 
 ### Phase 4 : les effets « waouh »
 
