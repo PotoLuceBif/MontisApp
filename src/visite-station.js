@@ -64,7 +64,7 @@ const ICONE_SOLEIL = '<svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12
 // Ombre du soleil pendant la visite : même mécanique que Carte › Relief (ombres.js)
 const COUCHE_OMBRE_SOLEIL = 'visite-ombre-soleil';
 const SOURCE_OMBRE_PORTEE = 'visite-ombre-portee';
-const ICONE_PENTES = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 20h18L6.500 6 3 20Z"/><path d="M11.500 20a7 7 0 0 0-1.400-4.200"/></svg>';
+const ICONE_PENTES = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 19h18L6.5 5 3 19Z"/><path d="M11.5 19a7 7 0 0 0-1.4-4.2"/></svg>';
 // Sous un fond en image, le décor dessiné ferait double emploi
 const COUCHES_DECOR = {
   satellite: ['visite-forets', 'visite-eau', 'visite-ombrage', 'visite-batiments', 'visite-routes'],
