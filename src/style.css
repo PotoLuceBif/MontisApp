@@ -3285,6 +3285,22 @@ body:has(#menu-tiroir.ouvert) .hl-pastille { visibility: hidden; }
 :is(#ski-fiche, #bikepark-fiche).fiche-reduite > :not(.rando-entete, .ski-visite-calques) { display: none; }
 :is(#ski-fiche, #bikepark-fiche).fiche-reduite .rando-sous { display: none; }
 :is(#ski-fiche, #bikepark-fiche).fiche-reduite .rando-nom { overflow: hidden; font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
+/* Visite, fiche réduite : le plus bas possible pour étudier l'ombre (demande du propriétaire du 3 décembre 2026 : elle
+   prenait 40 % de l'écran). « Quitter » sur la ligne du titre, fond Blanc · Satellite caché (il reste fiche dépliée),
+   jour plus bas, heure et « Maintenant » sur une ligne, lever et coucher cachés (la piste les montre) */
+:is(#ski-fiche, #bikepark-fiche).fiche-reduite .rando-entete { flex-wrap: nowrap; gap: 6px; }
+:is(#ski-fiche, #bikepark-fiche).fiche-reduite .rando-titres { order: -2; flex: 1; min-width: 0; }
+:is(#ski-fiche, #bikepark-fiche).fiche-reduite .ski-visite-quitter { order: -1; }
+:is(#ski-fiche, #bikepark-fiche).fiche-reduite .visite-fonds { display: none; }
+:is(#ski-fiche, #bikepark-fiche).fiche-reduite .visite-soleil { gap: 4px; padding-top: 0; }
+:is(#ski-fiche, #bikepark-fiche).fiche-reduite :is(.ombres-jour-bouton, .ombres-jour-nom) { height: 32px; min-height: 32px; }
+:is(#ski-fiche, #bikepark-fiche).fiche-reduite .ombres-jour { min-height: 0; }
+:is(#ski-fiche, #bikepark-fiche).fiche-reduite .ombres-heure { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 8px; }
+:is(#ski-fiche, #bikepark-fiche).fiche-reduite .ombres-heure > :not(.relief-entete, .ombres-reperes) { grid-column: 1 / -1; }
+:is(#ski-fiche, #bikepark-fiche).fiche-reduite .ombres-heure > .relief-entete { grid-row: 1; grid-column: 1; margin: 0; }
+:is(#ski-fiche, #bikepark-fiche).fiche-reduite .ombres-heure > .ombres-reperes { display: block; grid-row: 1; grid-column: 2; margin: 0; }
+:is(#ski-fiche, #bikepark-fiche).fiche-reduite .ombres-reperes > :not(.ombres-maintenant) { display: none; }
+:is(#ski-fiche, #bikepark-fiche).fiche-reduite .ombres-maintenant { min-height: 28px; padding: 0 12px; font-size: 12px; }
 .ski-visiter {
   display: inline-flex;
   align-items: center;
