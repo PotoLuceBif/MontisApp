@@ -259,7 +259,10 @@ export function creerFicheLieu(map, { id, visite, textes, decrire, peutVisiter, 
     }
     entete.append(chercher, boutonReduire);
     if (etatVisite === 'active') {
-      const quitter = el('button', 'fiche-copier ski-visite-quitter', t('lieu.quitter'));
+      // Icône de sortie : fiche réduite, le bouton devient un rond comme la loupe (le texte reste fiche dépliée)
+      const quitter = el('button', 'fiche-copier ski-visite-quitter');
+      quitter.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M9 8l-4 4 4 4M5 12h10"/></svg><span></span>';
+      quitter.querySelector('span').textContent = t('lieu.quitter');
       quitter.type = 'button';
       quitter.setAttribute('aria-label', t('lieu.quitter-visite'));
       quitter.addEventListener('click', quitterVisite);
