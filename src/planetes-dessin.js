@@ -204,3 +204,60 @@ export function dessinerPlanete(contexte, id, x, y, taille, { versSoleil = null,
   contexte.arc(x, y, r, 0, Math.PI * 2);
   contexte.fill();
 }
+
+// Soleil de `taille` px (×densité de l'écran), comme une photo prise au filtre (demande du propriétaire du 3 décembre
+// 2026 : le rond dégradé faisait pâle figure à côté des planètes) : bord assombri et rougi (assombrissement centre-bord),
+// granulation fine, deux petites taches. Calculé une fois par taille.
+const cacheSoleil = new Map();
+const bruit = (x, y) => {
+  const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
+  return s - Math.floor(s);
+};
+function bruitLisse(x, y) {
+  const [x0, y0] = [Math.floor(x), Math.floor(y)];
+  const [fx, fy] = [x - x0, y - y0];
+  const [sx, sy] = [fx * fx * (3 - 2 * fx), fy * fy * (3 - 2 * fy)];
+  const haut = bruit(x0, y0) + (bruit(x0 + 1, y0) - bruit(x0, y0)) * sx;
+  const bas = bruit(x0, y0 + 1) + (bruit(x0 + 1, y0 + 1) - bruit(x0, y0 + 1)) * sx;
+  return haut + (bas - haut) * sy;
+}
+const TACHES = [{ x: -0.32, y: 0.18, r: 0.07 }, { x: 0.28, y: -0.26, r: 0.05 }];
+export function imageSoleil(taille) {
+  const echelle = Math.max(1, Math.round(window.devicePixelRatio || 1));
+  const S = Math.max(4, Math.round(taille * echelle));
+  if (cacheSoleil.has(S)) return cacheSoleil.get(S);
+  const toile = document.createElement('canvas');
+  toile.width = toile.height = S;
+  const g = toile.getContext('2d');
+  const image = g.createImageData(S, S);
+  const px = image.data;
+  const c = S / 2;
+  const r = S / 2 - 0.5;
+  for (let j = 0; j < S; j += 1) {
+    for (let i = 0; i < S; i += 1) {
+      const nx = (i + 0.5 - c) / r;
+      const ny = (j + 0.5 - c) / r;
+      const d = Math.hypot(nx, ny);
+      if (d > 1 + 1 / r) continue;
+      const mu = Math.sqrt(Math.max(0, 1 - d * d));
+      // Bord plus sombre et plus rouge : la lumière y vient de couches plus froides
+      const lumiere = 0.38 + 0.62 * Math.pow(mu, 0.55);
+      const chaud = Math.pow(1 - mu, 1.4);
+      const grain = 0.93 + 0.07 * (bruitLisse(nx * 22 + 9, ny * 22 + 3) * 0.65 + bruitLisse(nx * 47, ny * 47) * 0.35);
+      let tache = 1;
+      for (const t of TACHES) {
+        const e = Math.hypot(nx - t.x, ny - t.y) / t.r;
+        if (e < 1.6) tache = Math.min(tache, e < 0.55 ? 0.35 : e < 1 ? 0.35 + 0.5 * ((e - 0.55) / 0.45) : 0.85 + 0.15 * ((e - 1) / 0.6));
+      }
+      const k = lumiere * grain * tache;
+      const n = (j * S + i) * 4;
+      px[n] = Math.min(255, (255 - 18 * chaud) * k * 1.04);
+      px[n + 1] = Math.min(255, (226 - 120 * chaud) * k);
+      px[n + 2] = Math.min(255, (150 - 125 * chaud) * k);
+      px[n + 3] = Math.round(255 * Math.max(0, Math.min(1, (1 - d) * r + 0.5)));
+    }
+  }
+  g.putImageData(image, 0, 0);
+  cacheSoleil.set(S, toile);
+  return toile;
+}

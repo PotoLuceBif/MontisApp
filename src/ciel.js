@@ -12,7 +12,8 @@ const RAYON_LUNE = 16; // px : la Lune réelle (0,5°) n'aurait que quelques pix
 const PIXELS_VRAIE_LUNE = 96;
 // Mosaïque de la Lune (NASA, Moon Trek), plate carrée au niveau 0 : 2 tuiles de 256 px
 const IMAGES_LUNE = 'https://trek.nasa.gov/tiles/Moon/EQ/LRO_WAC_Mosaic_Global_303ppd_v02/1.0.0/default/default028mm/0/0';
-async function chargerImageLune() {
+// Exportée : la Lune de la bande « Dans l'espace » (menu.js) s'y peint aussi
+export async function chargerImageLune() {
   const toile = document.createElement('canvas');
   toile.width = 512;
   toile.height = 256;

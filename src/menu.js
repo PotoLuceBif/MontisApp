@@ -20,6 +20,7 @@ import { getMoonIllumination, getTimes } from 'suncalc';
 import { fixerPleinJour, pleinJour } from './heure-espace.js';
 import { suivreGlisse } from './geste-feuille.js';
 import { svgLune } from './lune-dessin.js';
+import { chargerImageLune } from './ciel.js';
 
 const ICONES_MENU = {
   activites: '<path d="m3 20 7-13 4 7 3-4 4 10H3Z"/><path d="m8 20 4-7 4 7"/>',
@@ -1038,11 +1039,13 @@ export function initMenu(map) {
   ], { titre: 'espace.titre', secondaire: true });
   // Photos des planètes et des galaxies, dessinées à la première ouverture (modules chargés à la demande)
   let astresDessines = false;
-  const poserImage = (span, source) => {
+  const poserImage = (span, source, filtre = 'none') => {
     const toile = document.createElement('canvas');
     toile.width = source.width;
     toile.height = source.height;
-    toile.getContext('2d').drawImage(source, 0, 0);
+    const g = toile.getContext('2d');
+    g.filter = filtre;
+    g.drawImage(source, 0, 0);
     span.replaceChildren(toile);
   };
   dessinerAstres = () => {
@@ -1056,8 +1059,23 @@ export function initMenu(map) {
           const image = m.imagePlanete(span.dataset.astre.slice(8), 40);
           if (image) poserImage(span, image);
         });
+        // Soleil rendu comme les planètes (photo au filtre), plus le rond dégradé
+        const soleil = bande.querySelector('[data-astre="soleil"]');
+        if (soleil) poserImage(soleil, m.imageSoleil(40));
       })
       .catch(() => { astresDessines = false; });
+    // La vraie Lune (images de la NASA, comme dans le ciel), entièrement éclairée comme les planètes ; la Lune dessinée
+    // reste si les images ne viennent pas (hors ligne)
+    Promise.all([import('./lune-vue-calcul.js'), chargerImageLune()])
+      .then(([{ peindreLune }, texture]) => {
+        const span = bande.querySelector('[data-astre="lune"]');
+        const S = 40 * Math.max(1, Math.round(window.devicePixelRatio || 1));
+        const toile = document.createElement('canvas');
+        toile.width = toile.height = S;
+        toile.getContext('2d').putImageData(new ImageData(peindreLune({ ...texture, date: new Date(), taille: S, eclairee: true }), S, S), 0, 0);
+        if (span) poserImage(span, toile, 'brightness(1.3) contrast(1.05)');
+      })
+      .catch(() => {});
     import('./galaxies-calcul.js').then(({ GALAXIES, imageGalaxie }) => {
       bande.querySelectorAll('[data-astre^="galaxie:"]').forEach((span) => {
         const modele = { ...GALAXIES.find((g) => g.id === span.dataset.astre.slice(8)), taille: 72 };
