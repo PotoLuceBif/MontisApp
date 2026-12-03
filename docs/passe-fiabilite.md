@@ -65,6 +65,10 @@ Relecture « en débutant » de 22 écrans principaux (accueil, présentation, o
 - Écrans profonds relus (éditeur de parcours, guidage et son résumé, fiches d'un terrain et d'une balise, analyse du vent, plafonds, vue d'une sortie, visite) : « Ranger dans » caché pendant le guidage ; résumé d'une trace coupée en une phrase claire (« La trace s’est interrompue 2 fois… »). Décidé avec le propriétaire : vitesses de lecture d'une sortie en « Lent · Normal · Rapide » avec la durée du replay (1 min 30, 40 s, 15 s, quelle que soit la longueur ; le facteur « ×460 » en bulle) ; balise par vent nul : « Calme », sans flèche.
 - Régression trouvée en passant : le ménage du matin avait cassé le style de tous les boutons segmentés (`.segments button button`), rétabli.
 
+## B.4 Accessibilité, fin (3 décembre 2026, branche acces-b4)
+
+Au doigt seulement (`pointer: coarse`), sans rien changer à l'œil : lignes à case (toute la ligne cochait déjà, toutes les cases sont dans leur étiquette, mais une ligne sans sous-titre ne faisait que 27 px) élargies de 8 px en haut et en bas ; curseurs natifs passés de 16 à 44 px de haut, marges négatives pour garder la mise en page ; liens dans les textes (« EAWS », « FFVL ») élargis d'une zone invisible. Restent : texte agrandi par le téléphone et vrai lecteur d'écran, sur appareil.
+
 ## Écartés (faux positifs)
 
 Noms propres et textes des services officiels (bulletins, FFVL) restés en français ; changement de langue pendant une boîte de dialogue ou une partie de jeu (impossible : Paramètres n'est pas atteignable) ; « Calcul… » de l'eau sur réseau lent (jusqu'à 40 s, quatre serveurs Overpass, puis message et Réessayer) ; Horizon sur réseau lent (plus de 40 s de chargement, normal à 4 s par requête).
