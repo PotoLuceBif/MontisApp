@@ -61,7 +61,9 @@ La grande majorité du plan est faisable avec la stack actuelle et des sources g
 - **Phase 2, revoir ses sorties :** 2.1 Import et Mes traces · 2.2 Vue d'une sortie · 2.3 Curseur et lecture · 2.4 Le contexte de la sortie.
 - **Phase 3, nouvelles pratiques :** 3.0 Itinéraire de randonnée · 3.3 Ski de rando · 3.5 Thermiques et plafond · 3.13 Retouches de l'éditeur · 3.14 Mode guidage.
 - **Phase 4, effets « waouh » :** 4.1 Horizon · 4.5 Partage par lien · 4.7 Soleil et Lune · 4.10 Visiter la Lune.
-- **Hors phase :** 0.8 Performance · 0.9 Le fond Montis · 0.10 Ménage · 2.0 Balises et terrains FFVL · 3.9 Géologie · 3.10 Fonds topo · Jeux P.4a Géographie et P.4b Où est-ce ?.
+- **Hors phase :** 0.8 Performance · 0.9 Le fond Montis · 0.10 Ménage · 2.0 Balises et terrains FFVL · 3.9 Géologie · 3.10 Fonds topo · Jeux P.4a Géographie, P.4b Où est-ce ?, P.4c Forme et Surface, P.4f Fleuves · E.1 Espace · sortie libre (enregistrer sans parcours) · Horizon fiabilisé.
+
+*État au 3 décembre 2026 :* passe qualité commencée (B.1 et B.2 sur les écrans de la refonte et sur les nouveautés, voir `docs/passe-fiabilite.md`) ; restent les essais sur appareils, la clarté (B.3), trois choix d'accessibilité (B.4) et la recette (B.5).
 
 *État au 27 novembre 2026 :* tout ce qui était prévu pour la 1.0 beta est fait (phase 2, partage, lot 0.8), et la refonte de l'interface est fusionnée. Reste la grande passe qualité (B.1 à B.5) avant la beta.
 
@@ -101,6 +103,15 @@ Demandée par le propriétaire le 27 novembre 2026 : **aucune fonction nouvelle*
 - [ ] **B.4 Accessibilité** : contrastes vérifiés (thèmes Montis, clair, sombre), zones de toucher d'au moins 44 px, tout faisable au clavier sur ordinateur, noms lisibles par un lecteur d'écran (boutons à icône, cartes, curseurs), mouvement réduit respecté, texte agrandi par le téléphone sans casse ; thème clair revu écran par écran après la refonte.
 - [ ] **B.5 Recette et version 1.0 beta** : série complète de captures, mesures de démarrage (`npm run mesures`), essai du propriétaire sur le terrain, puis PR de `developpement` vers `main` sur sa demande.
 
+### Juste avant la beta : Horizon au niveau de PeakVisor, et mieux
+
+Décidé avec le propriétaire le 3 décembre 2026 : Horizon est une fonction « vraiment, vraiment importante ». Modèle : PeakVisor, qui recale seul sa boussole sur les montagnes visibles (« quelques pixels », souvent mieux qu'un degré, d'après lui), avec recalage à la main en secours et trois affichages (relief ombré, contour, noms seuls). Montis doit faire aussi bien, dans sa DA, et mieux grâce à ses données.
+
+- [ ] **H.1 Recalage automatique** (en cours, essais sur le terrain du propriétaire). Mode Caméra : la ligne de crête est cherchée dans l'image (le ciel plus clair que la montagne, bords les plus nets d'un bout à l'autre) et la crête calculée y est calée, cap et inclinaison corrigés ; état affiché honnêtement (« Calé sur la crête », « Recherche… », « Boussole seule ») ; le geste à la main reprend la main. Ensuite : recalage par le soleil ou la Lune touchés à l'écran, par un sommet reconnu.
+- [ ] **H.2 Les données de Montis sur le vrai paysage** : son parcours du jour, les pentes du bulletin à la couleur de leur risque, refuges, cols, décollages, stations, sources ; le soleil et l'ombre à l'heure choisie ; pour le vol, le plafond du jour. Ce que PeakVisor n'a pas.
+- [ ] **H.3 Affichages** : noms seuls, contour des crêtes, relief ombré ; filtre par distance ou par altitude.
+- [ ] **H.4 Photo** : photographier le paysage annoté, annoter une photo de la galerie (position et direction lues dans le fichier), partager.
+
 ### Phase 1 : fin
 
 - [x] **1.4 bis Soleil en 3D et ombre dans les visites** (9 novembre 2026). Soleil dessiné dans le ciel en 3D quand l'ombre du soleil est allumée, pâli derrière le relief ; hors du champ, petit soleil au bord de l'écran avec une flèche, dans sa direction sur le sol (comme le cadran), écarté des boutons et panneaux. Bouton « Ombre du soleil » dans les visites de stations et de bike parks, avec jour, curseur d'heure et position du soleil (fiche réduite : l'heure seule). Détail dans `docs/historique.md`.
@@ -126,6 +137,8 @@ Pour plus tard : comparer une sortie au parcours prévu, exporter une vidéo du 
 
 Puis **4.5 Partage par lien** (voir phase 4), avancé ici : fait le 10 novembre 2026. La phase 2 et le partage complets, `developpement` sera prêt pour la 1.0 beta après le lot 0.8 (Performance et déploiement), sur demande du propriétaire.
 
+*Priorités après la beta (propriétaire, 3 décembre 2026) :* les activités ont déjà l'essentiel ; ce qui compte d'abord, ce sont **4.4 Webcams** et **4.6 Carte de pression** (puis 4.3 Check-list de matériel). Les autres lots des phases 3 et 4 ne sont pas prioritaires.
+
 ### Phase 3 : nouvelles pratiques
 
 Chaque lot ajoute des pratiques à une activité existante (voir « Structure de l'appli ») et réutilise les briques des phases 1 et 2. Le choix de pratique apparaît avec la première pratique ajoutée à une activité. Ordre validé le 9 novembre 2026.
@@ -147,6 +160,15 @@ Chaque lot ajoute des pratiques à une activité existante (voir « Structure de
 - [ ] **3.2 Raquettes.** Pentes, bulletin d'avalanche et enneigement allumés par défaut, vitesse adaptée.
 - [ ] **3.4 Hors-piste.** Pentes au-dessus et autour des domaines, orientation, avalanches ; mention de prudence renforcée.
 - [ ] **3.7 Deltaplane, paramoteur, speed riding.** Mêmes données que le parapente, réglages propres : finesse et vitesse pour le delta, espaces aériens et terrains plats pour le paramoteur, pentes et neige pour le speed riding.
+
+### Espace (après la beta)
+
+Décidé avec le propriétaire le 2 décembre 2026 (trois lots), complété le 3 décembre (système solaire). Le fond spatial qui fait rêver : à faire bien ou pas du tout.
+
+- [x] **E.1 Espace** (fait le 2 décembre 2026, détail dans `docs/historique.md`). Carte « Espace » de Plus (ex-Globe), bande « Dans l'espace » (Soleil, Lune, sept planètes, galaxies, chacun avec sa photo) ; un appui tourne la caméra vers l'astre et ouvre sa fiche (distance, taille, jour, année, lunes, température, missions) ; « Visible cette nuit ? Vérifier » depuis ta position ou une ville cherchée.
+- [ ] **E.2 Système solaire** (idée du propriétaire du 3 décembre 2026). Un **voyage**, pas un schéma : on part de sa montagne, on recule jusqu'au globe, puis la Terre devient un point, l'orbite de la Lune apparaît, puis celles des planètes, le Soleil au centre, sans coupure. Planètes à leur vraie position du moment (`positionHeliocentrique`, déjà là) avec leurs textures ; curseur du temps pour faire tourner le système (Mercure qui file, Saturne qui bouge à peine, l'alignement d'une date) ; un appui sur une planète s'en approche et ouvre sa fiche. *Échelle tassée et assumée* (distances comprimées, planètes agrandies), comme la Lune et les galaxies du ciel : à l'échelle réelle, tout serait vide. *Technique :* MapLibre ne connaît que la Terre : une vue dessinée à part (comme le ciel), avec un passage fluide depuis le globe ; c'est le gros du lot.
+- [ ] **E.3 Visiter une planète.** Vue plein écran, la planète en grand, une boule photo qu'on tourne au doigt et qu'on zoome en pinçant, sans relief ; Saturne et ses anneaux sous tous les angles ; Jupiter avec ses quatre grandes lunes à leur place. Textures plus fines (environ 200 Ko par planète), chargées seulement à la visite. Peut partir du système solaire (E.2) : on touche une planète, on y va.
+- [ ] **E.4 Jeu Espace**, dans Jeux : « Trouve la planète » (on te la nomme, tu la touches dans le ciel ou le système solaire), ou la reconnaître à sa photo.
 
 ### Phase 4 : les effets « waouh »
 
