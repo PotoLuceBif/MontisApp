@@ -1112,6 +1112,22 @@ const ECRANS = [
       (page) => page.waitForTimeout(4000),
     ],
   },
+  // Fiche réduite pendant la visite, ombre allumée : la carte dégagée pour étudier l'ombre (3 décembre 2026)
+  {
+    nom: 'visite-ombres-reduite',
+    actions: [
+      module('ski'),
+      async (page) => {
+        await page.fill('.ski .rando-champ', 'Chamonix');
+        await page.waitForTimeout(1500);
+        await page.press('.ski .rando-champ', 'Enter');
+        await page.waitForTimeout(6000);
+      },
+      clicVisible('.visite-option-ombres'),
+      clicVisible('#ski-fiche .rando-fiche-reduire:not(.ski-fiche-chercher):not(.ski-fiche-favori)'),
+      (page) => page.waitForTimeout(5000),
+    ],
+  },
   // Ombre du soleil pendant une visite de station
   {
     nom: 'visite-ombres',

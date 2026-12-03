@@ -3382,12 +3382,6 @@ body:has(#menu-tiroir.ouvert) .hl-pastille { visibility: hidden; }
 /* L'ombre du menu fermé déborderait sur le bord gauche de l'écran, très visible sur la neige */
 :root[data-theme] #menu-tiroir:not(.ouvert) { box-shadow: none; }
 .ski-visite-calques { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 7px; padding: 0 14px 10px; }
-/* Courbes, Pentes, Ombre du soleil et le recentrage sur une seule ligne (retour du propriétaire du 3 décembre 2026 :
-   sur téléphone, l'ombre passait seule à la ligne) : grille de trois boutons égaux et du rond, le reste en dessous */
-.ski-visite-calques { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) 36px; }
-.ski-visite-calques > :not(.ski-visite-calque) { grid-column: 1 / -1; }
-.ski-visite-calques > .ski-visite-calque:not(.visite-recentrer) { justify-content: center; min-width: 0; padding-inline: 6px; line-height: 1.15; text-align: center; }
-.ski-visite-calques > .ski-visite-calque:not(.visite-recentrer) svg { flex: none; }
 .ski-visite-calque {
   display: inline-flex;
   box-sizing: border-box;
