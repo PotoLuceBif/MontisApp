@@ -110,7 +110,7 @@ function estStationPhoton(feature) {
   );
 }
 
-function creerSkiPiste(map) {
+function creerSkiPiste(map, { fermerMenu = () => {} } = {}) {
   let actif = false;
   let ecouteurPose = false;
   let chargement = null;
@@ -166,6 +166,7 @@ function creerSkiPiste(map) {
         </button>
       </div>
     </div>
+    <button type="button" class="para-bouton parcours-sortie-libre"><i aria-hidden="true"></i><span ${ti('sortie-libre.demarrer')}>${t('sortie-libre.demarrer')}</span></button>
     <p class="note rando-aide" role="status" aria-live="polite" hidden></p>
     <div class="rando-liste ski-zone-liste" role="listbox" ${ta('aria-label', 'ski.de-la-zone')} hidden></div>
     <p class="note ski-credits" ${ti('ski.credits')}>${t('ski.credits')}</p>
@@ -617,6 +618,12 @@ function creerSkiPiste(map) {
   majFiltres();
 
   boutonZone.addEventListener('click', rechercherZone);
+  // Partir sans parcours et enregistrer sa journée (3 décembre 2026) : la sortie ira dans Mes traces, en Ski
+  panneau.querySelector('.parcours-sortie-libre').addEventListener('click', () => {
+    fermerMenu();
+    import('./sortie-libre.js').then((m) => m.demarrerSortieLibre(map, { type: 'ski' }))
+      .catch((erreur) => console.warn('Sortie libre indisponible :', erreur));
+  });
   surPreferences(() => {
     rendreZone();
     rendreFavoris();
@@ -662,7 +669,7 @@ const DEMANDES_RANDO = ['ouvrir-parcours-skirando', 'parcours-partage-skirando',
 const CLE_PENTES_AUTO = 'skirando-pentes-auto';
 
 export function creerActiviteSki(map, outils) {
-  const piste = creerSkiPiste(map);
+  const piste = creerSkiPiste(map, outils);
   const rando = creerSkiRando(map, outils);
   let pratique = PRATIQUES.some(([id]) => id === lire('ski-pratique', 'piste')) ? lire('ski-pratique', 'piste') : 'piste';
   let actif = false;
