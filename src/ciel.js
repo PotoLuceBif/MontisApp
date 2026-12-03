@@ -254,6 +254,7 @@ export function initCiel(map, { astres = null, instant = null } = {}) {
   // La vraie Lune (lune-vue-calcul.js) : images de la NASA chargées à la première apparition du ciel, repeinte
   // quand la phase a pu changer (toutes les 10 minutes d'écart) ; en attendant, ou hors ligne, la Lune dessinée
   let vraieLune = null; // { image, instant }
+  let luneEclairee = null; // flèche de la Lune (lune-bulle.js)
   let moduleLune = null;
   let calculLune = null; // lune-vue-calcul.js, une fois chargé
   const chargerVraieLune = () => {
@@ -456,6 +457,20 @@ export function initCiel(map, { astres = null, instant = null } = {}) {
     planetes: () => (toile.hidden ? [] : pointsPlanetes.map(({ id, x, y }) => ({ id, x, y }))),
     galaxies: () => (toile.hidden ? [] : pointsGalaxies.map(({ id, x, y }) => ({ id, x, y }))),
     imagePlanete: (id, taille) => pd?.imagePlanete(id, taille) ?? null,
+    // Vraie Lune entièrement éclairée (images de la NASA), null tant qu'elles ne sont pas chargées : flèche de la Lune,
+    // lisible même à la nouvelle Lune
+    imageLune: () => {
+      if (luneEclairee) return luneEclairee;
+      chargerVraieLune().then((charge) => {
+        if (!charge || luneEclairee) return;
+        const image = document.createElement('canvas');
+        image.width = 64;
+        image.height = 64;
+        image.getContext('2d').putImageData(new ImageData(charge.m.peindreLune({ ...charge.texture, date: new Date(), taille: 64, eclairee: true }), 64, 64), 0, 0);
+        luneEclairee = image;
+      });
+      return null;
+    },
     redessiner: planifier,
   };
 }

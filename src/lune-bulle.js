@@ -221,8 +221,20 @@ export function initBulleLune(map, ciel) {
   indice.type = 'button';
   indice.className = 'astre-indice';
   indice.hidden = true;
-  // La Lune dessinée des menus (blanche avec ses mers grises, lune-dessin.js), demande du propriétaire du 16 novembre 2026
-  indice.innerHTML = `<span class="astre-indice-lune">${svgLune({ fraction: 1, classe: 'lune-icone' })}</span><i class="astre-indice-fleche"></i>`;
+  // La vraie Lune, entièrement éclairée pour rester lisible (phase réelle : à la nouvelle Lune, un disque noir), avec son halo et la flèche de la Terre vue de la Lune
+  // (demande du propriétaire du 3 décembre 2026 : la Lune dessinée dans un rond sombre faisait pâle figure à côté) ;
+  // la Lune dessinée des menus en attendant les images
+  indice.innerHTML = `<canvas class="astre-indice-image" width="64" height="64" hidden></canvas><span class="astre-indice-lune">${svgLune({ fraction: 1, classe: 'lune-icone' })}</span><i class="astre-indice-fleche"></i>`;
+  const imageIndice = indice.querySelector('canvas');
+  function peindreIndice() {
+    const image = ciel?.imageLune?.();
+    if (!image) return;
+    const contexte = imageIndice.getContext('2d');
+    contexte.clearRect(0, 0, 64, 64);
+    contexte.drawImage(image, 0, 0, 64, 64);
+    imageIndice.hidden = false;
+    indice.querySelector('.astre-indice-lune').hidden = true;
+  }
   map.getContainer().append(indice);
   const nommerIndice = () => {
     indice.setAttribute('aria-label', t('lune-visite.montrer-lune'));
@@ -230,7 +242,7 @@ export function initBulleLune(map, ciel) {
   };
   nommerIndice();
   const ZOOM_INDICE = 1.8; // flèche de la Lune : seulement très dézoomé
-  const MARGE_INDICE = { haut: 86, bas: 44, gauche: 18, droite: 72 };
+  const MARGE_INDICE = { haut: 86, bas: 44, gauche: 30, droite: 72 }; // la flèche dépasse de 20 px
   function placerIndice() {
     const { clientWidth: l, clientHeight: h } = map.getContainer();
     // Seulement très dézoomé, la Terre vue en entier (demande du propriétaire du 17 novembre 2026 : dès l'apparition
@@ -248,6 +260,7 @@ export function initBulleLune(map, ciel) {
       return;
     }
     indice.hidden = false;
+    peindreIndice();
     // Direction de la Lune par la vraie projection de la caméra, inclinaison comprise (avec la seule boussole, une vue
     // inclinée montrait le haut pour une Lune qui était en bas), ramenée au bord libre de l'écran
     const { lng, lat } = map.getCenter();
