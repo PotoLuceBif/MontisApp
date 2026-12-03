@@ -14,3 +14,5 @@ parcours/
 accessibilite/
 *-journal.txt
 scripts/cache-*
+# Copies de travail des sessions (worktrees) : jamais envoyées
+.claude/
