@@ -2714,6 +2714,20 @@ body:has(#menu-tiroir.ouvert) .visite-retour { display: none; }
 .sortie-libre-actions .sortie-libre-recentrer { grid-column: 1 / -1; }
 .sortie-libre-actions button { min-height: 44px; }
 .sortie-libre-terminer { border-color: #ff4d5e !important; color: #ff6b78 !important; }
+/* Vérification de la position avant une sortie (3 décembre 2026) */
+.position-verif { max-width: 380px; }
+.position-verif-etat { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 12px; background: var(--surface-2); }
+.position-verif-etat p { color: var(--texte) !important; font-size: 14px !important; font-weight: 600; }
+.position-verif-icone { position: relative; flex: none; width: 26px; height: 26px; border-radius: 50%; border: 3px solid var(--accent); }
+[data-etat="recherche"] .position-verif-icone { border-right-color: transparent; animation: position-tourne 0.9s linear infinite; }
+[data-etat="affine"] .position-verif-icone, [data-etat="imprecise"] .position-verif-icone { border-color: #f5b041; animation: position-pulse 1.4s ease-in-out infinite; }
+[data-etat="ok"] .position-verif-icone { border-color: #3ddc97; background: #3ddc97; }
+[data-etat="ok"] .position-verif-icone::after { content: ''; position: absolute; left: 6px; top: 2px; width: 6px; height: 11px; border: solid #0b1026; border-width: 0 3px 3px 0; transform: rotate(45deg); }
+:is([data-etat="refus"], [data-etat="coupee"]) .position-verif-icone { border-color: #ff4d5e; background: #ff4d5e; }
+:is([data-etat="refus"], [data-etat="coupee"]) .position-verif-icone::after { content: '!'; position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font: 800 15px/1 var(--police); }
+@keyframes position-tourne { to { transform: rotate(360deg); } }
+@keyframes position-pulse { 50% { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) { .position-verif-icone { animation: none !important; } }
 .guidage-poche-rec i { width: 8px; height: 8px; border-radius: 50%; background: #ff4d5e; animation: guidage-rec 1.6s ease-in-out infinite; }
 @keyframes guidage-rec { 50% { opacity: .35; } }
 /* Position : point, cône de la boussole et flèche du déplacement (MapLibre place l'élément) */

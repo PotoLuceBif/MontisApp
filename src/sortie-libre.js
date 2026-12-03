@@ -32,6 +32,111 @@ function chrono(secondes) {
 // Vitesse moyenne (m/s) en km/h, ou en mph : pas l'unité du vent, qui peut être en nœuds
 const vitesse = (ms) => (imperial() ? `${nombre(ms * 2.23694, 1)} mph` : `${nombre(ms * 3.6, 1)} km/h`);
 
+// Avant de partir, on s'assure que la position arrive (demande du propriétaire du 3 décembre 2026) : petite fenêtre
+// qui la cherche en direct, dit sa précision, explique quoi faire si la localisation est refusée ou coupée, et
+// n'autorise le départ qu'une fois une position reçue. → true pour démarrer, false sinon
+const PRECISION_BONNE = 30; // m : position reçue, on peut partir
+const PRECISION_LIMITE = 100; // m : au-delà, encore imprécise après ATTENTE_IMPRECISE
+const ATTENTE_IMPRECISE = 15000;
+function verifierPosition() {
+  return new Promise((resoudre) => {
+    const fond = document.createElement('div');
+    fond.className = 'dialogue-fond';
+    fond.innerHTML = `
+      <div class="dialogue position-verif" role="dialog" aria-modal="true" aria-labelledby="position-verif-titre">
+        <h3 id="position-verif-titre" ${ti('sortie-libre.position-titre')}>${t('sortie-libre.position-titre')}</h3>
+        <div class="position-verif-etat" data-etat="recherche" role="status" aria-live="polite">
+          <i class="position-verif-icone" aria-hidden="true"></i><p></p>
+        </div>
+        <p class="position-verif-conseil" hidden></p>
+        <div class="dialogue-boutons">
+          <button type="button" class="para-bouton para-bouton-principal position-verif-go" disabled></button>
+          <button type="button" class="para-bouton position-verif-annuler" ${ti('panorama.annuler')}>${t('panorama.annuler')}</button>
+        </div>
+      </div>`;
+    document.body.append(fond);
+    const zone = fond.querySelector('.position-verif-etat');
+    const texte = zone.querySelector('p');
+    const conseil = fond.querySelector('.position-verif-conseil');
+    const go = fond.querySelector('.position-verif-go');
+    let suivi = null;
+    let delai = null;
+    let meilleure = null;
+    let mode = 'demarrer'; // ou 'reessayer'
+
+    const etat = (nom, cle, variables = {}, cleConseil = null) => {
+      zone.dataset.etat = nom;
+      poser(texte, cle, variables);
+      conseil.hidden = !cleConseil;
+      if (cleConseil) poser(conseil, cleConseil);
+    };
+    const bouton = (cle, actif) => {
+      poser(go, cle);
+      go.disabled = !actif;
+    };
+    function arreter() {
+      if (suivi !== null) navigator.geolocation.clearWatch(suivi);
+      suivi = null;
+      clearTimeout(delai);
+    }
+    function finir(oui) {
+      arreter();
+      document.removeEventListener('keydown', auClavier);
+      fond.remove();
+      resoudre(oui);
+    }
+    function surErreur(erreur) {
+      if (meilleure) return; // une position est déjà là : on peut partir
+      arreter();
+      mode = 'reessayer';
+      if (erreur?.code === 1) etat('refus', 'sortie-libre.position-refusee', {}, 'sortie-libre.position-refusee-aide');
+      else etat('coupee', 'sortie-libre.position-coupee', {}, 'sortie-libre.position-coupee-aide');
+      bouton('sortie-libre.reessayer', true);
+    }
+    function chercher() {
+      meilleure = null;
+      mode = 'demarrer';
+      etat('recherche', 'sortie-libre.position-recherche');
+      bouton('sortie-libre.demarrer-go', false);
+      if (!navigator.geolocation) {
+        surErreur({ code: 2 });
+        return;
+      }
+      suivi = navigator.geolocation.watchPosition(({ coords }) => {
+        if (meilleure && coords.accuracy >= meilleure) return;
+        meilleure = coords.accuracy;
+        const n = Math.round(coords.accuracy);
+        if (coords.accuracy <= PRECISION_BONNE) {
+          etat('ok', 'sortie-libre.position-ok', { n }, 'sortie-libre.position-ok-aide');
+          bouton('sortie-libre.demarrer-go', true);
+          go.focus({ preventScroll: true });
+          arreter();
+        } else {
+          etat('affine', 'sortie-libre.position-affine', { n });
+          bouton('sortie-libre.demarrer-go', coords.accuracy <= PRECISION_LIMITE);
+        }
+      }, surErreur, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
+      delai = setTimeout(() => {
+        if (meilleure === null) return surErreur({ code: 3 });
+        if (meilleure > PRECISION_LIMITE) {
+          etat('imprecise', 'sortie-libre.position-imprecise', { n: Math.round(meilleure) }, 'sortie-libre.position-imprecise-aide');
+          bouton('sortie-libre.demarrer-quand-meme', true);
+        }
+      }, ATTENTE_IMPRECISE);
+    }
+    const auClavier = (event) => { if (event.key === 'Escape') finir(false); };
+    go.addEventListener('click', () => (mode === 'reessayer' ? chercher() : finir(true)));
+    fond.querySelector('.position-verif-annuler').addEventListener('click', () => finir(false));
+    fond.addEventListener('click', (event) => { if (event.target === fond) finir(false); });
+    document.addEventListener('keydown', auClavier);
+    // Refus déjà connu du navigateur : on le dit tout de suite, sans attendre l'échec
+    Promise.resolve(navigator.permissions?.query({ name: 'geolocation' })).then((permission) => {
+      if (permission?.state === 'denied') surErreur({ code: 1 });
+      else chercher();
+    }, () => chercher());
+  });
+}
+
 // Une trace laissée en cours (page rechargée, appli fermée) : la reprendre au prochain démarrage
 export const sortieInterrompue = () => traceInterrompue(CLE);
 
@@ -57,6 +162,9 @@ export async function demarrerSortieLibre(map, { type }) {
     else if (choix === 'terminer') await finir(interrompue, interrompue.type ?? type);
     else return null;
   }
+  // La position doit arriver avant de partir (ou de reprendre)
+  if (!(await verifierPosition())) return null;
+  if (enCours) return enCours;
   enCours = creerSortie(map, { type: reprise?.type ?? type, reprise });
   return enCours;
 }
