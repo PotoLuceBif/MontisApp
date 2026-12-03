@@ -164,3 +164,27 @@ export function lireCoordonnees(texte) {
   if (Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
   return { lat, lng };
 }
+
+// ---------- Planètes (demande du propriétaire du 1er décembre 2026) ----------
+// Noms reconnus dans les deux langues, quelle que soit celle de l'appli
+const NOMS_PLANETES = {
+  mercure: ['mercure', 'mercury'],
+  venus: ['venus'],
+  mars: ['mars'],
+  jupiter: ['jupiter'],
+  saturne: ['saturne', 'saturn'],
+  uranus: ['uranus'],
+  neptune: ['neptune'],
+};
+const MOTS_PLANETE = ['planetes', 'planete', 'planets', 'planet'];
+
+// Planètes proposées pour une saisie (identifiants, dans l'ordre depuis le soleil) : nom qui commence par la saisie,
+// deux lettres au moins ; « planète » (ou son début, quatre lettres au moins) les donne toutes, « planète ma » Mars
+export function planetesCorrespondantes(q) {
+  let s = simplifier(q);
+  const mot = MOTS_PLANETE.find((m) => s === m || s.startsWith(`${m} `));
+  if (mot) s = s.slice(mot.length).trim();
+  else if (s.length >= 4 && MOTS_PLANETE.some((m) => m.startsWith(s))) s = '';
+  else if (s.length < 2) return [];
+  return Object.keys(NOMS_PLANETES).filter((id) => !s || NOMS_PLANETES[id].some((nom) => nom.startsWith(s)));
+}

@@ -19,6 +19,7 @@ import { adresseMeteoSortie, interpolerHoraire, lireMeteo, resumerMeteo } from '
 import { descriptionMeteo } from './meteo-icone.js';
 import { pointCardinal } from './vent-calcul.js';
 import { requete, erreurHttp, messageErreur } from './requete.js';
+import { auRetourDuReseau } from './hors-ligne.js';
 
 const ICONE_METEO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18h10a4 4 0 0 0 .4-8A6 6 0 0 0 6 9.5 4.2 4.2 0 0 0 7 18Z"/></svg>';
 const ICONE_SOLEIL ='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>';
@@ -273,6 +274,11 @@ export function creerVueSortie(map, { ouvrirMenu, onModifiee }) {
   // ---------- Météo du jour de la sortie ----------
   // Une option, comme l'ombre : éteinte, rien n'est demandé ni affiché
   let demandeMeteo = 0;
+  let meteoEchouee = false;
+  // Météo du jour restée « pas de réseau » : redemandée dès le retour du réseau
+  auRetourDuReseau(() => {
+    if (sortie && meteoVoulue && meteoEchouee) void chargerMeteo();
+  });
   let meteoVoulue = lire('sortie-meteo', false) === true;
 
   function majBoutonMeteo() {
@@ -355,6 +361,7 @@ export function creerVueSortie(map, { ouvrirMenu, onModifiee }) {
     bloc.hidden = false;
     message.hidden = false;
     message.textContent = t('traces.meteo-chargement');
+    meteoEchouee = false;
     $('.traces-meteo-stats').replaceChildren();
     try {
       const reponse = await requete(adresse);
@@ -377,6 +384,7 @@ export function creerVueSortie(map, { ouvrirMenu, onModifiee }) {
     } catch (erreur) {
       console.warn('Météo de la sortie :', erreur);
       if (demande !== demandeMeteo || sortie?.id !== id) return;
+      meteoEchouee = true;
       message.textContent = t('traces.meteo-indisponible', { raison: messageErreur(erreur) });
     }
   }

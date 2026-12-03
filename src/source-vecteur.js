@@ -16,7 +16,7 @@ const DELAI_DESCRIPTION = 10000;
 const NOUVEL_ESSAI = 120000;
 
 const ATTRIBUTION =
-  '<a href="https://openfreemap.org" target="_blank">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/" target="_blank">OpenMapTiles</a> · Données © <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>';
+  '<a href="https://openfreemap.org" target="_blank">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/" target="_blank">OpenMapTiles</a> · © <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>';
 
 const tuilesValides = (tuiles) =>
   Array.isArray(tuiles) && tuiles.length > 0 && tuiles.every((t) => typeof t === 'string' && t.startsWith('https://tiles.openfreemap.org/'));

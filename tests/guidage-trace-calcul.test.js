@@ -68,3 +68,14 @@ describe('lireTraceSauvee', () => {
     expect(lireTraceSauvee(null)).toBeNull();
   });
 });
+
+describe('trace en sortie', () => {
+  it('aplatit les segments et note les coupures', async () => {
+    const { pointsDeTrace } = await import('../src/guidage-trace-calcul.js');
+    const trace = { segments: [[[1, 6, 45, 1000], [2, 6.001, 45, 1001]], [], [[300000, 6.002, 45, null]]] };
+    const { points, coupures } = pointsDeTrace(trace);
+    expect(points).toHaveLength(3);
+    expect(points[2]).toEqual({ t: 300000, lng: 6.002, lat: 45, alt: null });
+    expect(coupures).toEqual([2]);
+  });
+});

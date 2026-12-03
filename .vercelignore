@@ -10,3 +10,7 @@ dist
 exemples/
 scripts/cache-lune-*
 mesures/
+parcours/
+accessibilite/
+*-journal.txt
+scripts/cache-*

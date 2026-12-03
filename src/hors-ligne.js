@@ -14,6 +14,16 @@ const ecouteursInstallation = new Set();
 
 export const estHorsLigne = () => reseauCoupe || reseauDefaillant;
 
+// Retour du réseau : ce qui a échoué pendant la coupure se relance de lui-même, sans attendre
+// la prochaine actualisation ni un appui sur « Réessayer ». Renvoie de quoi se désabonner.
+export function auRetourDuReseau(action) {
+  const ecouteur = ({ detail: horsLigne }) => {
+    if (!horsLigne) action();
+  };
+  window.addEventListener('reseau-change', ecouteur);
+  return () => window.removeEventListener('reseau-change', ecouteur);
+}
+
 export const dateLisible = dateEtHeure;
 
 // La date d'une réponse servie depuis les données enregistrées, sinon null
@@ -88,9 +98,13 @@ export function initHorsLigne(map) {
     ecouteursInstallation.forEach((ecouteur) => ecouteur());
   });
 
-  // Hors ligne, chaque tuile absente déclencherait une erreur : elles sont attendues
+  // Hors ligne, chaque tuile absente déclencherait une erreur : elles sont attendues. En ligne, une tuile
+  // qui n'arrive pas (liaison qui traîne, service en panne) n'est qu'un avertissement : la carte s'en remet
   map.on('error', (event) => {
-    if (!estHorsLigne()) console.error(event.error ?? event);
+    if (estHorsLigne()) return;
+    const erreur = event.error ?? event;
+    if (erreur?.name === 'AJAXError' || /Failed to fetch|NetworkError|Load failed/.test(erreur?.message ?? '')) console.warn('Tuile non reçue :', erreur?.message ?? erreur);
+    else console.error(erreur);
   });
 
   if ('serviceWorker' in navigator) {

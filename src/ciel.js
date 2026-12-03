@@ -106,6 +106,25 @@ const genererVoieLactee = () => {
   });
   return voieLactee;
 };
+// Planètes (29 novembre 2026) : calcul et dessin chargés à la première apparition du ciel, pas au démarrage
+let modulesPlanetes = null;
+let pl = null; // planetes-calcul.js
+let pd = null; // planetes-dessin.js
+const chargerPlanetes = () => {
+  modulesPlanetes ??= Promise.all([import('./planetes-calcul.js'), import('./planetes-dessin.js')])
+    .then(([calcul, dessin]) => {
+      pl = calcul;
+      pd = dessin;
+      // Leurs textures (~110 Ko) : en attendant, un disque de leur couleur
+      return dessin.chargerTextures().catch((erreur) => console.warn('Ciel : textures des planètes indisponibles', erreur));
+    })
+    .catch((erreur) => {
+      modulesPlanetes = null;
+      console.warn('Ciel : planètes indisponibles', erreur);
+    });
+  return modulesPlanetes;
+};
+
 const genererImageVoieLactee = () =>
   new Promise((resolve) => {
     try {
@@ -206,6 +225,24 @@ export function initCiel(map, { astres = null, instant = null } = {}) {
 
   let pointSoleil = null;
   let pointsGalaxies = []; // pour les toucher (lune-bulle.js)
+  let pointsPlanetes = []; // idem
+
+  // Planètes à leur place (positions recalculées au plus une fois par minute), face sombre à l'opposé du soleil
+  let vuesPlanetes = null; // { minute, liste }
+  function dessinerPlanetes(cam, centre, maintenant, ts, l, h) {
+    const minute = Math.floor(maintenant.getTime() / 60000);
+    if (vuesPlanetes?.minute !== minute) vuesPlanetes = { minute, liste: pl.planetesVues(maintenant) };
+    const soleil = getPosition(maintenant, centre.lat, centre.lng);
+    const pointSoleilVu = projeterDirection({ azimut: AZIMUT(soleil.azimuth), hauteur: soleil.altitude }, cam);
+    for (const vue of vuesPlanetes.liste) {
+      const { taille } = pl.PLANETES.find((p) => p.id === vue.id);
+      const point = projeterDirection(directionEtoile(vue.ra, vue.dec, centre.lat, centre.lng, ts), cam);
+      if (!point || point.x < -taille || point.y < -taille || point.x > l + taille || point.y > h + taille) continue;
+      pointsPlanetes.push({ id: vue.id, x: point.x, y: point.y, rayon: taille / 2, distance: vue.distance });
+      const versSoleil = pointSoleilVu ? Math.atan2(pointSoleilVu.y - point.y, pointSoleilVu.x - point.x) : null;
+      pd.dessinerPlanete(contexte, vue.id, point.x, point.y, taille, { versSoleil, eclairee: vue.eclairee });
+    }
+  }
   function dessinerSoleil(cam, { lng, lat }, maintenant) {
     const soleil = getPosition(maintenant, lat, lng);
     const point = projeterDirection({ azimut: AZIMUT(soleil.azimuth), hauteur: soleil.altitude }, cam);
@@ -217,6 +254,7 @@ export function initCiel(map, { astres = null, instant = null } = {}) {
   // La vraie Lune (lune-vue-calcul.js) : images de la NASA chargées à la première apparition du ciel, repeinte
   // quand la phase a pu changer (toutes les 10 minutes d'écart) ; en attendant, ou hors ligne, la Lune dessinée
   let vraieLune = null; // { image, instant }
+  let luneEclairee = null; // flèche de la Lune (lune-bulle.js)
   let moduleLune = null;
   let calculLune = null; // lune-vue-calcul.js, une fois chargé
   const chargerVraieLune = () => {
@@ -322,7 +360,9 @@ export function initCiel(map, { astres = null, instant = null } = {}) {
     pointLune = null;
     pointSoleil = null;
     pointsGalaxies = [];
+    pointsPlanetes = [];
     if (opacite <= 0) return;
+    if (!pl && !astres) chargerPlanetes().then(() => pl && planifier());
     if (!etoiles.length) {
       chargerEtoiles().then((liste) => {
         if (liste.length && !etoiles.length) {
@@ -376,6 +416,7 @@ export function initCiel(map, { astres = null, instant = null } = {}) {
     if (astres) {
       astres({ contexte, centre, maintenant, projeter: (direction) => projeterDirection(direction, cam) });
     } else {
+      if (pl && pd) dessinerPlanetes(cam, centre, maintenant, ts, l, h);
       dessinerSoleil(cam, centre, maintenant);
       dessinerLune(cam, centre, maintenant, ts);
     }
@@ -407,6 +448,29 @@ export function initCiel(map, { astres = null, instant = null } = {}) {
     pointSoleil: () => (toile.hidden ? null : pointSoleil),
     // Galaxie sous le doigt (identifiant de GALAXIES), sinon null
     galaxieEn: (x, y, marge) => (toile.hidden || !gx ? null : gx.galaxieSous(pointsGalaxies, x, y, marge)),
+    // Planète sous le doigt : { id, x, y, distance (ua) }, sinon null ; son image pour la bulle
+    planeteEn: (x, y, marge) => {
+      if (toile.hidden || !pl) return null;
+      const id = pl.planeteSous(pointsPlanetes, x, y, marge);
+      return id ? pointsPlanetes.find((p) => p.id === id) : null;
+    },
+    planetes: () => (toile.hidden ? [] : pointsPlanetes.map(({ id, x, y }) => ({ id, x, y }))),
+    galaxies: () => (toile.hidden ? [] : pointsGalaxies.map(({ id, x, y }) => ({ id, x, y }))),
+    imagePlanete: (id, taille) => pd?.imagePlanete(id, taille) ?? null,
+    // Vraie Lune entièrement éclairée (images de la NASA), null tant qu'elles ne sont pas chargées : flèche de la Lune,
+    // lisible même à la nouvelle Lune
+    imageLune: () => {
+      if (luneEclairee) return luneEclairee;
+      chargerVraieLune().then((charge) => {
+        if (!charge || luneEclairee) return;
+        const image = document.createElement('canvas');
+        image.width = 64;
+        image.height = 64;
+        image.getContext('2d').putImageData(new ImageData(charge.m.peindreLune({ ...charge.texture, date: new Date(), taille: 64, eclairee: true }), 64, 64), 0, 0);
+        luneEclairee = image;
+      });
+      return null;
+    },
     redessiner: planifier,
   };
 }

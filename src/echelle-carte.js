@@ -15,6 +15,9 @@ const SELECTEURS_OBSTACLES = [
   '.maplibregl-ctrl-top-right',
   '.maplibregl-ctrl-bottom-right',
   '.maplibregl-popup',
+  // Pastilles des couches et du réseau : l'échelle se posait sur celle de l'activité, hors ligne
+  '.couche-pastille',
+  '.hl-pastille',
 ];
 const SELECTEURS_PANNEAUX = [
   '.bande-onglet',

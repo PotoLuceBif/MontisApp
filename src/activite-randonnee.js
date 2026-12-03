@@ -66,6 +66,7 @@ export function creerActiviteRandonnee(map, outils) {
     typeDe: (route) => (estGR(route) ? 'GR' : estPR(route) ? 'PR' : t('rando.type')),
     infosRoute,
     aPropos: 'rando.a-propos',
+    titreSection: 'activite.sur-la-carte',
     options(_, { appliquerCalque }) {
       const bloc = document.createElement('div');
       bloc.className = 'rando-options';

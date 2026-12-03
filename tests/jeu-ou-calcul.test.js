@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
-  dansArchipel, dansPays, distanceKm, distancePays, enveloppe, lireErreur, MARGE_ARCHIPEL, noterErreur, seuilVille, taillePays, zonesArchipel,
+  dansArchipel, dansPays, pointDansPays, distanceKm, distancePays, enveloppe, lireErreur, MARGE_ARCHIPEL, noterErreur, seuilVille, taillePays, zonesArchipel,
 } from '../src/jeu-calcul.js';
 
 const pays = JSON.parse(readFileSync('public/data/jeux/pays.json', 'utf8')).features;
@@ -150,5 +150,20 @@ describe('où est-ce : archipels', () => {
 
   it('marge par défaut', () => {
     expect(MARGE_ARCHIPEL).toBeGreaterThan(0);
+  });
+});
+
+describe('fiche : point culminant dans le pays', () => {
+  it('un sommet déjà dans le pays ne bouge pas', () => {
+    expect(pointDansPays([8.68, 35.22], geo('TN'))).toEqual([8.68, 35.22]);
+  });
+  it('un sommet de frontière glisse juste dans le pays', () => {
+    const everest = [86.925, 27.988];
+    const place = pointDansPays(everest, geo('NP'));
+    expect(dansPays(place, geo('NP'))).toBe(true);
+    expect(distanceKm(place, everest)).toBeLessThan(40);
+  });
+  it('une île lointaine reste à sa place', () => {
+    expect(pointDansPays([-63.239, 17.635], geo('NL'))).toEqual([-63.239, 17.635]);
   });
 });

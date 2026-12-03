@@ -170,7 +170,7 @@ export function creerBulletinDetaille(bulletin, neige, carte = null, { noteNeige
       bouton.type = 'button';
       bouton.setAttribute('aria-pressed', String(carte.actif));
       bouton.addEventListener('click', carte.basculer);
-      texte.append(bouton);
+      texte.append(bouton, el('small', 'bulletin-carte-aide', t('bulletin.carte-aide')));
     }
     orientations.append(texte);
     bloc.append(orientations, aide.bulle);

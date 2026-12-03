@@ -124,21 +124,45 @@ export function cumulsNeige(heures, maintenant = Date.now()) {
 const SANS_ZONE = new Set(['no_distinct_avalanche_problem', 'favourable_situation']);
 const masqueDe = (liste) => liste.reduce((masque, o) => masque | (1 << ORIENTATIONS.indexOf(o)), 0);
 
+// Niveau le plus fort du bulletin entre deux altitudes (tranches qui se chevauchent), sinon le plus fort du jour
+function niveauEntre(niveaux, min, max) {
+  const chevauche = niveaux.filter((n) => (max == null || n.min == null || n.min < max) && (min == null || n.max == null || n.max > min));
+  return Math.max(0, ...(chevauche.length ? chevauche : niveaux).map(({ niveau }) => niveau));
+}
+// Chaque zone porte son niveau de risque (couleur des pentes sur la carte) ; 0 : pas de niveau, champ omis
+const avecNiveau = (zone, niveau) => (niveau ? { ...zone, niveau } : zone);
+
 export function zonesExposees(bulletin) {
   if (!bulletin) return [];
   const zones = bulletin.problemes
     .filter(({ type, orientations }) => !SANS_ZONE.has(type) && orientations.length)
-    .map(({ orientations, min, max }) => ({ masque: masqueDe(orientations), min, max }));
+    .map(({ orientations, min, max }) => avecNiveau({ masque: masqueDe(orientations), min, max }, niveauEntre(bulletin.niveaux, min, max)));
   if (!zones.length && bulletin.orientations.length) {
     const fort = bulletin.niveaux.reduce((meilleur, n) => (!meilleur || n.niveau > meilleur.niveau ? n : meilleur), null);
     const parAltitude = new Set(bulletin.niveaux.map(({ niveau }) => niveau)).size > 1 && fort && (fort.min != null || fort.max != null);
-    zones.push({ masque: masqueDe(bulletin.orientations), min: parAltitude ? fort.min : null, max: parAltitude ? fort.max : null });
+    zones.push(avecNiveau({ masque: masqueDe(bulletin.orientations), min: parAltitude ? fort.min : null, max: parAltitude ? fort.max : null }, fort?.niveau ?? 0));
   }
+  // Chaque tranche d'altitude du bulletin, à son niveau, en léger (demande du propriétaire du 3 décembre 2026 : « le
+  // risque 1 sous 2 000 m aussi ») : toutes ses orientations, ou celles que le bulletin donne pour ce niveau ; les
+  // problèmes, eux, restent marqués
+  const tranches = new Map();
+  for (const n of bulletin.niveaux) {
+    const cle = `${n.min}/${n.max}`;
+    const masque = n.orientations?.length ? masqueDe(n.orientations) : 255;
+    const deja = tranches.get(cle);
+    tranches.set(cle, { masque: (deja?.masque ?? 0) | masque, min: n.min, max: n.max, niveau: Math.max(deja?.niveau ?? 0, n.niveau), leger: true });
+  }
+  zones.push(...[...tranches.values()].filter((z) => z.niveau));
   // Mêmes altitudes : une seule zone, orientations réunies
   const parTranche = new Map();
   for (const zone of zones) {
-    const cle = `${zone.min}/${zone.max}`;
-    parTranche.set(cle, { ...zone, masque: (parTranche.get(cle)?.masque ?? 0) | zone.masque });
+    const cle = `${zone.min}/${zone.max}/${zone.leger ? 'l' : 'm'}`;
+    const deja = parTranche.get(cle);
+    parTranche.set(cle, avecNiveau({ ...zone, masque: (deja?.masque ?? 0) | zone.masque }, Math.max(deja?.niveau ?? 0, zone.niveau ?? 0)));
+  }
+  // Une zone sans niveau qui n'est pas légère garde sa forme d'avant (pas de champ `leger`)
+  for (const zone of parTranche.values()) {
+    if (!zone.leger) delete zone.leger;
   }
   return [...parTranche.values()];
 }

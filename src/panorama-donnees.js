@@ -5,10 +5,10 @@
 import { VectorTile } from '@mapbox/vector-tile';
 import { PbfReader } from 'pbf';
 import { requete, erreurHttp } from './requete.js';
-import { pixelMonde } from './point-calcul.js';
+import { pixelMonde, taillePixel } from './point-calcul.js';
 import { lecteur, interpoler } from './relief-donnees.js';
 import { langue } from './preferences.js';
-import { dedoublonner, directionVers } from './panorama-calcul.js';
+import { dedoublonner, directionVers, poidsZones } from './panorama-calcul.js';
 
 export const DISTANCE_MAX = 100000; // m : au-delà, la brume cache presque toujours les sommets
 
@@ -78,17 +78,23 @@ export async function chargerSommets(depuis, modele, signal) {
   };
 }
 
-// Lecteur d'altitude (lng, lat, distance à l'observateur) : tuile fine près de soi, plus grossière au loin
+// Lecteur d'altitude (lng, lat, distance à l'observateur) : tuile fine près de soi, plus grossière au loin, en fondu
+// d'une précision à l'autre (poidsZones). `lire.pixel(distance)` : taille d'un pixel du relief lu là, en m.
+const RAYONS_RELIEF = ZONES_RELIEF.map((z) => z.rayon);
 export async function chargerRelief(depuis) {
   const zones = await Promise.all(
-    ZONES_RELIEF.map(async ({ rayon, z }) => {
+    ZONES_RELIEF.map(async ({ rayon, z }, i) => {
+      // Une zone lit aussi la bande de fondu vers la suivante : son carré couvre déjà tout son rayon
       const { a, b } = tuilesAutour(depuis, rayon, z);
-      return { rayon, z, lire: await lecteur(z, Math.floor(a.x), Math.floor(a.y), Math.ceil(b.x), Math.ceil(b.y)) };
+      return { rayon, z, i, pixel: taillePixel(depuis.lat, z), lire: await lecteur(z, Math.floor(a.x), Math.floor(a.y), Math.ceil(b.x), Math.ceil(b.y)) };
     })
   );
-  return (lng, lat, distance) => {
-    const zone = zones.find((zz) => distance <= zz.rayon) ?? zones[zones.length - 1];
+  const altitudeZone = (zone, lng, lat) => {
     const { x, y } = pixelMonde(lng, lat, zone.z);
     return interpoler(zone.lire, x, y);
   };
+  const lire = (lng, lat, distance) => poidsZones(distance, RAYONS_RELIEF)
+    .reduce((total, { zone, poids }) => total + poids * altitudeZone(zones[zone], lng, lat), 0);
+  lire.pixel = (distance) => zones[poidsZones(distance, RAYONS_RELIEF)[0].zone].pixel;
+  return lire;
 }

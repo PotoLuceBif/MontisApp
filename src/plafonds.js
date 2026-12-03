@@ -14,7 +14,7 @@ import { lire, ecrire } from './reglages.js';
 import { altitudesTuile } from './pentes-tuile.js';
 import { altitudeRelief } from './relief-donnees.js';
 import { formatAltitude, uniteAltitude, valeurAltitude } from './unites.js';
-import { estHorsLigne } from './hors-ligne.js';
+import { auRetourDuReseau, estHorsLigne } from './hors-ligne.js';
 import { messageErreur, requete } from './requete.js';
 import { surPreferences } from './preferences.js';
 import { heureCourte, nomJour, poser, t, ta, ti, tt } from './i18n.js';
@@ -279,6 +279,10 @@ export function initPlafonds(map, { onFermer = () => {}, onRetour = null } = {})
     majLecture();
   });
   majLegende();
+  // Carte en échec pendant une coupure : redemandée dès le retour du réseau
+  auRetourDuReseau(() => {
+    if (actif && erreur) void afficher();
+  });
 
   return {
     ouvrir() {

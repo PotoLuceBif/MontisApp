@@ -9,6 +9,7 @@
 // Exige Playwright et Chromium, déjà installés dans les sessions cloud.
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { pathToFileURL } from 'node:url';
 import { createServer } from 'vite';
 import { archiveSimulee, previsionsSimulees } from './meteo-simulee.mjs';
 import { gpxRando, gpxSki, igcVol, tcxVelo } from './sorties-demo.mjs';
@@ -393,7 +394,9 @@ const clicLune = (lngLat) => async (page) => {
 
 const toucherTerre = async (page) => {
   const p = await page.evaluate(() => window.terreLune?.());
-  if (p) await page.mouse.click(p.x, p.y);
+  // Coordonnées dans la carte : sur ordinateur, le rail des onglets la décale
+  const cadre = await page.evaluate(() => { const r = window.map.getContainer().getBoundingClientRect(); return { x: r.left, y: r.top }; });
+  if (p) await page.mouse.click(cadre.x + p.x, cadre.y + p.y);
 };
 
 // Clavier du téléphone simulé : la page perd 300 px de haut, comme Chrome quand le clavier se lève
@@ -402,6 +405,38 @@ const clavierSimule = async (p) => {
   if (width <= 640) await p.setViewportSize({ width, height: height - 300 });
   await p.waitForTimeout(400);
 };
+
+// Cherche une vue du globe où deux planètes au moins sont dans le ciel, hors de la Terre (elles bougent avec les mois)
+async function cadrerPlanetes(page) {
+  await vue({ center: [0, 10], zoom: 1.2, bearing: 0, pitch: 60 })(page);
+  await page.waitForTimeout(2500);
+  for (let lng = -180; lng < 180; lng += 30) {
+    for (const pitch of [0, 50, 75]) {
+      for (const bearing of [0, 90, 180, 270]) {
+        await vue({ center: [lng, 10], zoom: 1.2, pitch, bearing })(page);
+        await page.waitForTimeout(250);
+        const n = await page.evaluate(() => {
+          const { clientWidth: l, clientHeight: h } = window.map.getContainer();
+          return (window.cielMontis?.planetes() ?? []).filter((p) => {
+            const r = window.map.project(window.map.unproject([p.x, p.y]));
+            return Math.hypot(r.x - p.x, r.y - p.y) > 3 && p.x > 30 && p.x < l - 30 && p.y > 140 && p.y < h - 140;
+          }).length;
+        });
+        if (n >= 2) return;
+      }
+    }
+  }
+}
+async function toucherPlanete(page) {
+  const p = await page.evaluate(() => {
+    const { clientWidth: l, clientHeight: h } = window.map.getContainer();
+    return (window.cielMontis?.planetes() ?? []).find((q) => {
+      const r = window.map.project(window.map.unproject([q.x, q.y]));
+      return Math.hypot(r.x - q.x, r.y - q.y) > 3 && q.x > 30 && q.x < l - 30 && q.y > 140 && q.y < h - 140;
+    }) ?? null;
+  });
+  if (p) await page.mouse.click(p.x, p.y);
+}
 
 const ECRANS = [
   { nom: 'accueil', actions: [] },
@@ -472,6 +507,11 @@ const ECRANS = [
   { nom: 'parapente-balise-profil', simuler: true, actions: [...SITES, clic('#menu-bouton'), vue({ center: [6.6, 45.5], zoom: 9 }), toucherObjet('balises-vent-pastilles', 'id', 'ffvl-'), attendre('.bf-raccourcis .point-lien'), clicVisible('.bf-raccourcis .point-lien'), attendre('#vent-vue-profil-onglet'), (p) => p.waitForTimeout(1500), clic('#vent-vue-profil-onglet'), (p) => p.waitForTimeout(3000)] },
   { nom: 'randonnee', actions: [module('rando')] },
   { nom: 'velo', actions: [module('velo')] },
+  // Panneaux d'activité en sections (3 décembre 2026) : le bas de chaque panneau
+  { nom: 'activite-velo-bas', actions: [module('velo'), attendre('.parcours-importer'), defiler('.pc-entrees'), (p) => p.waitForTimeout(800)] },
+  { nom: 'activite-skirando-haut', actions: [vue(ARGENTIERE), module('ski'), attendre('.ski-pratiques'), clic('.ski-pratiques [data-pratique="skirando"]'), (p) => p.waitForTimeout(3000)] },
+  { nom: 'activite-skirando-bas', actions: [vue(ARGENTIERE), module('ski'), attendre('.ski-pratiques'), clic('.ski-pratiques [data-pratique="skirando"]'), (p) => p.waitForTimeout(3000), defiler('.skirando-pentes'), (p) => p.waitForTimeout(800)] },
+
   { nom: 'ski', actions: [module('ski')] },
   // Ski de rando (lot 3.3) : choix de la pratique, pentes allumées d'office, bulletin du massif au centre
   { nom: 'ski-rando', actions: [vue(ARGENTIERE), module('ski'), attendre('.ski-pratiques'), clic('.ski-pratiques [data-pratique="skirando"]'), (p) => p.waitForTimeout(4000)] },
@@ -513,6 +553,8 @@ const ECRANS = [
   { nom: 'recherche-recentes', actions: [(p) => p.addInitScript(() => { const r = JSON.parse(localStorage.getItem('montis.reglages') || '{}'); r['recherches-recentes'] = [{ nom: 'Chamonix-Mont-Blanc', type: 'ville', lieux: 'Haute-Savoie, Auvergne-Rhône-Alpes, France', icone: '🏙️', lng: 6.87, lat: 45.92, zoom: 12, bounds: null, cle: 'R1' }, { nom: 'Aiguille du Midi', type: 'sommet', lieux: 'Haute-Savoie, Auvergne-Rhône-Alpes, France', icone: '⛰️', lng: 6.887, lat: 45.879, zoom: 13, bounds: null, cle: 'N2' }, { nom: 'Refuge du Couvercle', type: 'refuge', lieux: 'Haute-Savoie, France', icone: '🛖', lng: 6.95, lat: 45.9, zoom: 15, bounds: null, cle: 'N3' }]; localStorage.setItem('montis.reglages', JSON.stringify(r)); }), (p) => p.reload(), attendre('.rech-loupe'), (p) => p.evaluate(() => document.querySelector('.rech-loupe')?.click()), attendre('.rech-recent'), (p) => p.waitForTimeout(500)] },
   { nom: 'recherche-recentes-saisie', actions: [(p) => p.addInitScript(() => { const r = JSON.parse(localStorage.getItem('montis.reglages') || '{}'); r['recherches-recentes'] = [{ nom: 'Chamonix-Mont-Blanc', type: 'ville', lieux: 'Haute-Savoie, Auvergne-Rhône-Alpes, France', icone: '🏙️', lng: 6.87, lat: 45.92, zoom: 12, bounds: null, cle: 'R1' }, { nom: 'Aiguille du Midi', type: 'sommet', lieux: 'Haute-Savoie, Auvergne-Rhône-Alpes, France', icone: '⛰️', lng: 6.887, lat: 45.879, zoom: 13, bounds: null, cle: 'N2' }, { nom: 'Refuge du Couvercle', type: 'refuge', lieux: 'Haute-Savoie, France', icone: '🛖', lng: 6.95, lat: 45.9, zoom: 15, bounds: null, cle: 'N3' }]; localStorage.setItem('montis.reglages', JSON.stringify(r)); }), (p) => p.reload(), attendre('.rech-loupe'), (p) => p.evaluate(() => document.querySelector('.rech-loupe')?.click()), (p) => p.fill('#rech-saisie', 'cham'), attendre('.rech-credit'), (p) => p.waitForTimeout(500)] },
   // Pin de la recherche : bulle avec « Copier » seul ; un appui sur la carte à côté l'enlève ; sur téléphone, la barre repliée garde le nom et la croix
+  { nom: 'recherche-planete', actions: [(p) => p.evaluate(() => document.querySelector('.rech-loupe')?.click()), (p) => p.fill('#rech-saisie', 'plan'), attendre('.rech-icone-planete canvas'), (p) => p.waitForTimeout(500)] },
+  { nom: 'recherche-planete-vol', actions: [(p) => p.evaluate(() => document.querySelector('.rech-loupe')?.click()), (p) => p.fill('#rech-saisie', 'Jupiter'), attendre('.rech-icone-planete'), clic('.rech-icone-planete'), attendre('.lune-bulle:not([hidden])'), (p) => p.waitForTimeout(800)] },
   { nom: 'recherche-pin', actions: [(p) => p.evaluate(() => document.querySelector('.rech-loupe')?.click()), (p) => p.fill('#rech-saisie', 'Chamonix'), attendre('.rech-item'), clic('.rech-item'), (p) => p.waitForTimeout(3000)] },
   { nom: 'recherche-pin-retire', actions: [(p) => p.evaluate(() => document.querySelector('.rech-loupe')?.click()), (p) => p.fill('#rech-saisie', 'Chamonix'), attendre('.rech-item'), clic('.rech-item'), (p) => p.waitForTimeout(3000), (p) => p.evaluate(() => window.map.fire('click', { lngLat: { lng: 0, lat: 0 }, point: { x: 10, y: 10 }, originalEvent: { target: document.body } })), (p) => p.waitForTimeout(800)] },
   { nom: 'meteo-recherche', simuler: true, actions: [module('meteo-locale'), (p) => p.fill('.meteo-recherche-champ', 'Annecy'), (p) => p.waitForTimeout(3000)] },
@@ -850,6 +892,15 @@ const ECRANS = [
     nom: 'lune-visite-recherche-tycho',
     actions: [...ALLER_LUNE, async (page) => { await page.fill('.lune-recherche-champ', 'tycho'); }, (p) => p.waitForTimeout(800), clic('.lune-recherche-item'), (p) => p.waitForTimeout(9000)],
   },
+  // Planètes dans le ciel de l'espace (29 novembre 2026) : cadrage cherché pour en avoir deux hors du globe
+  // Espace (lot 1) : la bande « Dans l'espace », puis une planète touchée
+  { nom: 'espace-bande', actions: [(p) => p.evaluate(() => window.map.jumpTo({ center: [6.87, 45.92], zoom: 10 })), clic('#onglet-explorer'), attendre('#bande-explorer:not([hidden])'), clic('#bande-explorer .bande-carte[data-carte="globe"]'), attendre('#bande-espace canvas'), (p) => p.waitForTimeout(3500), (p) => p.evaluate(() => { document.getElementById('bande-espace').scrollLeft = 300; }), (p) => p.waitForTimeout(500)] },
+  { nom: 'espace-jupiter', actions: [(p) => p.evaluate(() => window.map.jumpTo({ center: [6.87, 45.92], zoom: 10 })), clic('#onglet-explorer'), attendre('#bande-explorer:not([hidden])'), clic('#bande-explorer .bande-carte[data-carte="globe"]'), attendre('#bande-espace canvas'), (p) => p.waitForTimeout(3500), clic('#bande-espace .bande-carte[data-carte="jupiter"]'), attendre('.lune-bulle:not([hidden]) .lune-bulle-soir:not(:empty)'), (p) => p.waitForTimeout(800)] },
+  { nom: 'espace-andromede', actions: [(p) => p.evaluate(() => window.map.jumpTo({ center: [6.87, 45.92], zoom: 10 })), clic('#onglet-explorer'), attendre('#bande-explorer:not([hidden])'), clic('#bande-explorer .bande-carte[data-carte="globe"]'), attendre('#bande-espace canvas'), (p) => p.waitForTimeout(3500), clic('#bande-espace .bande-carte[data-carte="m31"]'), attendre('.lune-bulle:not([hidden])'), (p) => p.waitForTimeout(800)] },
+  { nom: 'globe-planetes', actions: [cadrerPlanetes, (p) => p.waitForTimeout(1500)] },
+  { nom: 'globe-planete-bulle', actions: [(p) => p.evaluate(() => window.dispatchEvent(new CustomEvent('montis:montrer-planete', { detail: { id: 'saturne' } }))), attendre('.lune-bulle:not([hidden]) .lune-bulle-planete canvas'), (p) => p.waitForTimeout(800)] },
+  { nom: 'globe-planete-verifier', actions: [(p) => p.evaluate(() => window.dispatchEvent(new CustomEvent('montis:montrer-planete', { detail: { id: 'jupiter' } }))), attendre('.lune-bulle:not([hidden]) .lune-bulle-planete canvas'), clic('.lune-bulle-verifier'), attendre('.planete-lieu-recherche input'), (p) => p.fill('.planete-lieu-recherche input', 'Besan'), (p) => p.waitForTimeout(2500)] },
+  { nom: 'globe-planete-depuis', actions: [(p) => p.evaluate(() => window.dispatchEvent(new CustomEvent('montis:montrer-planete', { detail: { id: 'jupiter' } }))), attendre('.lune-bulle:not([hidden]) .lune-bulle-planete canvas'), clic('.lune-bulle-verifier'), attendre('.planete-lieu-recherche input'), (p) => p.fill('.planete-lieu-recherche input', 'Besançon'), attendre('.planete-lieu-resultats button'), clic('.planete-lieu-resultats button'), attendre('.lune-bulle-soir:not(:empty)'), (p) => p.waitForTimeout(800)] },
   // Le soleil du ciel touché au dézoom : bulle Informations seule
   {
     nom: 'globe-soleil-bulle',
@@ -978,6 +1029,12 @@ const ECRANS = [
   { nom: 'partage-lien-point', simuler: true, lien: '#point=45.92/6.87&z=14', actions: [attendre('.point-partager')] },
   { nom: 'partage-lien-vue', lien: '#vue=13.5/45.9/6.88/40/60&3d=1', actions: [] },
   // Mode guidage (lot 3.14) sur le parcours partagé : sur la trace, puis loin d'elle et le chemin pour la rejoindre
+  // Sortie libre : partir sans parcours, la position avance (montée au Brévent simulée)
+  { nom: 'sortie-libre-position', lien: VUE_BREVENT, position: [6.8558, 45.9230], actions: [module('rando'), attendre('.parcours-sortie-libre'), clic('.parcours-sortie-libre'), attendre('.position-verif-go:not([disabled])'), (p) => p.waitForTimeout(500)] },
+  // Sans autorisation de position : la fenêtre explique où l'activer
+  { nom: 'sortie-libre-refus', lien: VUE_BREVENT, actions: [module('rando'), attendre('.parcours-sortie-libre'), clic('.parcours-sortie-libre'), attendre('.position-verif-etat:is([data-etat="refus"], [data-etat="coupee"])'), (p) => p.waitForTimeout(500)] },
+  { nom: 'sortie-libre', lien: VUE_BREVENT, position: [6.8558, 45.9230], actions: [module('rando'), attendre('.parcours-sortie-libre'), clic('.parcours-sortie-libre'), attendre('.position-verif-go:not([disabled])'), clic('.position-verif-go'), attendre('.bf-sortie-libre:not([hidden])'), ...[[6.8540, 45.9250], [6.8521, 45.9272], [6.8500, 45.9290], [6.8478, 45.9311]].map(([lng, lat]) => async (p) => { await p.context().setGeolocation({ longitude: lng, latitude: lat, accuracy: 8 }); await p.waitForTimeout(2500); })] },
+  { nom: 'sortie-libre-resume', lien: VUE_BREVENT, position: [6.8558, 45.9230], actions: [module('rando'), attendre('.parcours-sortie-libre'), clic('.parcours-sortie-libre'), attendre('.position-verif-go:not([disabled])'), clic('.position-verif-go'), attendre('.bf-sortie-libre:not([hidden])'), ...[[6.8540, 45.9250], [6.8521, 45.9272], [6.8500, 45.9290]].map(([lng, lat]) => async (p) => { await p.context().setGeolocation({ longitude: lng, latitude: lat, accuracy: 8 }); await p.waitForTimeout(2500); }), clic('.sortie-libre-terminer'), attendre('.dialogue'), clic('.dialogue button'), (p) => p.waitForTimeout(1200)] },
   { nom: 'guidage', lien: `#${LIEN_PARCOURS}`, position: tracePartage[22], actions: [attendre('.parcours-demarrer:not([hidden])'), clic('.parcours-demarrer'), (p) => p.waitForTimeout(5000)] },
   { nom: 'guidage-loin', lien: `#${LIEN_PARCOURS}`, position: [tracePartage[22][0], tracePartage[22][1] - 0.004], actions: [attendre('.parcours-demarrer:not([hidden])'), clic('.parcours-demarrer'), (p) => p.waitForTimeout(5000)] },
   { nom: 'guidage-rejoindre', lien: `#${LIEN_PARCOURS}`, position: [tracePartage[22][0], tracePartage[22][1] - 0.004], actions: [attendre('.parcours-demarrer:not([hidden])'), clic('.parcours-demarrer'), attendre('.guidage-rejoindre:not([hidden])'), clic('.guidage-rejoindre-bouton'), (p) => p.waitForTimeout(6000)] },
@@ -1146,6 +1203,22 @@ const ECRANS = [
   { nom: 'jeux-drapeaux-reponse', actions: [module('quiz-pays'), attendre('.jeux-jouer'), clic('.jeux-carte[data-mode="drapeaux"]'), clic('[data-choix="sens"] [data-valeur="drapeau"]'), clic('[data-choix="niveau"] [data-valeur="choix"]'), clic('.jeux-jouer'), attendre('.bf-jeu .jeux-choix'), clic('.bf-jeu .jeux-choix button'), (p) => p.waitForTimeout(3000)] },
   { nom: 'jeux-trouve-drapeau', actions: [module('quiz-pays'), attendre('.jeux-jouer'), clic('.jeux-carte[data-mode="drapeaux"]'), clic('[data-choix="sens"] [data-valeur="pays"]'), clic('.jeux-jouer'), attendre('.bf-jeu .jeux-choix-drapeaux'), (p) => p.waitForTimeout(3500)] },
   { nom: 'jeux-expert', actions: [module('quiz-pays'), attendre('.jeux-jouer'), clic('.jeux-carte[data-mode="drapeaux"]'), clic('[data-choix="sens"] [data-valeur="drapeau"]'), clic('[data-choix="niveau"] [data-valeur="expert"]'), clic('.jeux-jouer'), attendre('.bf-jeu .jeux-saisie input'), (p) => p.fill('.bf-jeu .jeux-saisie input', 'su'), (p) => p.waitForTimeout(2500)] },
+  // Fleuves (lot P.4f) : réglage, « Où est ce fleuve ? » dans le monde, « Quel est ce fleuve ? » en France et sa réponse
+  { nom: 'jeux-plus-options', actions: [module('quiz-pays'), attendre('.jeux-jouer'), clic('.jeux-carte[data-mode="drapeaux"]'), clic('.jeux-plus summary'), defiler('.jeux-plus'), (p) => p.waitForTimeout(600)] },
+  { nom: 'jeux-forme', actions: [module('quiz-pays'), attendre('.jeux-jouer'), clic('.jeux-carte[data-mode="forme"]'), clic('[data-choix="niveau"] [data-valeur="choix"]'), clic('.jeux-jouer'), attendre('.bf-jeu .jeux-forme svg'), (p) => p.waitForTimeout(2500)] },
+  { nom: 'jeux-forme-reponse', actions: [module('quiz-pays'), attendre('.jeux-jouer'), clic('.jeux-carte[data-mode="forme"]'), clic('[data-choix="niveau"] [data-valeur="choix"]'), clic('.jeux-jouer'), attendre('.bf-jeu .jeux-forme svg'), (p) => p.waitForTimeout(2000), clic('.bf-jeu .jeux-choix button'), (p) => p.waitForTimeout(2200)] },
+  { nom: 'jeux-forme-indice', actions: [module('quiz-pays'), attendre('.jeux-jouer'), clic('.jeux-carte[data-mode="forme"]'), clic('[data-choix="niveau"] [data-valeur="choix"]'), clic('.jeux-jouer'), attendre('.bf-jeu .jeux-indice'), clic('.bf-jeu .jeux-indice'), clic('.bf-jeu .jeux-indice'), (p) => p.waitForTimeout(2500)] },
+  { nom: 'jeux-forme-expert', actions: [module('quiz-pays'), attendre('.jeux-jouer'), clic('.jeux-carte[data-mode="forme"]'), clic('[data-choix="niveau"] [data-valeur="expert"]'), clic('.jeux-jouer'), attendre('.bf-jeu .jeux-forme svg'), (p) => p.waitForTimeout(2500)] },
+  { nom: 'jeux-surface', actions: [module('quiz-pays'), attendre('.jeux-jouer'), clic('.jeux-carte[data-mode="surface"]'), clic('[data-choix="sensSurface"] [data-valeur="deux"]'), clic('.jeux-jouer'), attendre('.bf-jeu .jeux-choix-surface'), (p) => p.waitForTimeout(2500)] },
+  { nom: 'jeux-surface-reponse', actions: [module('quiz-pays'), attendre('.jeux-jouer'), clic('.jeux-carte[data-mode="surface"]'), clic('[data-choix="sensSurface"] [data-valeur="deux"]'), clic('[data-choix="zone"] [data-valeur="monde"]'), clic('.jeux-jouer'), attendre('.bf-jeu .jeux-choix-surface'), clic('.bf-jeu .jeux-choix-surface button'), (p) => p.waitForTimeout(3500)] },
+  { nom: 'jeux-surface-rang', actions: [module('quiz-pays'), attendre('.jeux-jouer'), clic('.jeux-carte[data-mode="surface"]'), clic('[data-choix="sensSurface"] [data-valeur="cinq"]'), clic('.jeux-jouer'), attendre('.bf-jeu .jeux-choix-surface'), clic('.bf-jeu .jeux-choix-surface button:nth-child(2)'), clic('.bf-jeu .jeux-choix-surface button:nth-child(4)'), (p) => p.waitForTimeout(1500)] },
+  { nom: 'jeux-surface-rang-reponse', actions: [module('quiz-pays'), attendre('.jeux-jouer'), clic('.jeux-carte[data-mode="surface"]'), clic('[data-choix="sensSurface"] [data-valeur="cinq"]'), clic('[data-choix="zone"] [data-valeur="europe"]'), clic('.jeux-jouer'), attendre('.bf-jeu .jeux-choix-surface'), ...[1, 2, 3, 4, 5].map((n) => clic(`.bf-jeu .jeux-choix-surface button:nth-child(${n})`)), attendre('.bf-jeu .jeux-surface-echelle'), (p) => p.waitForTimeout(3500)] },
+  { nom: 'jeux-surface-poser', actions: [module('quiz-pays'), attendre('.jeux-jouer'), clic('.jeux-carte[data-mode="surface"]'), clic('[data-choix="sensSurface"] [data-valeur="cinq"]'), clic('[data-choix="zone"] [data-valeur="europe"]'), clic('.jeux-jouer'), attendre('.bf-jeu .jeux-choix-surface'), ...[1, 2, 3, 4, 5].map((n) => clic(`.bf-jeu .jeux-choix-surface button:nth-child(${n})`)), attendre('.bf-jeu .jeux-surface-echelle'), (p) => p.waitForTimeout(2500), clic('.bf-jeu .jeux-surface-echelle figure[data-code]:nth-child(1)'), clic('.bf-jeu .jeux-surface-echelle figure[data-code]:nth-child(3)'), (p) => p.waitForTimeout(3000)] },
+  { nom: 'jeux-surface-fin', actions: [module('quiz-pays'), attendre('.jeux-jouer'), clic('.jeux-carte[data-mode="surface"]'), clic('[data-choix="sensSurface"] [data-valeur="cinq"]'), clic('[data-choix="zone"] [data-valeur="europe"]'), clic('.jeux-jouer'), attendre('.bf-jeu .jeux-choix-surface'), async (p) => { for (let i = 0; i < 12; i += 1) { if (!(await p.$('.bf-jeu .jeux-choix-surface button:not([disabled])'))) break; await p.evaluate(() => [...document.querySelectorAll('.bf-jeu .jeux-choix-surface button')].forEach((b) => b.click())); await p.waitForTimeout(500); await p.evaluate(() => document.querySelector('.bf-jeu .jeux-retour .jeux-suivant')?.click()); await p.waitForTimeout(700); } }, attendre('.bf-jeu .jeux-revue'), (p) => p.waitForTimeout(3500)] },
+  { nom: 'jeux-fleuves', actions: [module('quiz-pays'), attendre('.jeux-jouer'), clic('.jeux-carte[data-mode="fleuves"]'), attendre('.jeux-pays-fleuves option'), (p) => p.waitForTimeout(800)] },
+  { nom: 'jeux-fleuves-ou', actions: [module('quiz-pays'), attendre('.jeux-jouer'), clic('.jeux-carte[data-mode="fleuves"]'), attendre('.jeux-pays-fleuves option'), clic('[data-choix="sensFleuves"] [data-valeur="ou"]'), clic('[data-choix="cibleFleuves"] [data-valeur="monde"]'), clic('.jeux-jouer'), attendre('.bf-jeu .jeux-ou-aide'), (p) => p.waitForTimeout(3500)] },
+  { nom: 'jeux-fleuves-quel', actions: [module('quiz-pays'), attendre('.jeux-jouer'), clic('.jeux-carte[data-mode="fleuves"]'), attendre('.jeux-pays-fleuves option'), clic('[data-choix="sensFleuves"] [data-valeur="quel"]'), clic('[data-choix="cibleFleuves"] [data-valeur="pays"]'), clic('[data-choix="niveau"] [data-valeur="choix"]'), clic('.jeux-jouer'), attendre('.bf-jeu .jeux-choix'), (p) => p.waitForTimeout(3500)] },
+  { nom: 'jeux-fleuves-quel-reponse', actions: [module('quiz-pays'), attendre('.jeux-jouer'), clic('.jeux-carte[data-mode="fleuves"]'), attendre('.jeux-pays-fleuves option'), clic('[data-choix="sensFleuves"] [data-valeur="quel"]'), clic('[data-choix="cibleFleuves"] [data-valeur="pays"]'), clic('[data-choix="niveau"] [data-valeur="choix"]'), clic('.jeux-jouer'), attendre('.bf-jeu .jeux-choix'), clic('.bf-jeu .jeux-choix button'), (p) => p.waitForTimeout(3500)] },
   { nom: 'jeux-capitales', actions: [module('quiz-pays'), attendre('.jeux-jouer'), clic('.jeux-carte[data-mode="capitales"]'), clic('[data-choix="sensCapitales"] [data-valeur="pays"]'), clic('[data-choix="niveau"] [data-valeur="choix"]'), clic('.jeux-jouer'), attendre('.bf-jeu .jeux-choix'), (p) => p.waitForTimeout(3500)] },
   { nom: 'jeux-capitales-reponse', actions: [module('quiz-pays'), attendre('.jeux-jouer'), clic('.jeux-carte[data-mode="capitales"]'), clic('[data-choix="sensCapitales"] [data-valeur="capitale"]'), clic('[data-choix="niveau"] [data-valeur="choix"]'), clic('.jeux-jouer'), attendre('.bf-jeu .jeux-choix'), clic('.bf-jeu .jeux-choix button'), (p) => p.waitForTimeout(3500)] },
   { nom: 'jeux-ou-options', actions: [module('quiz-pays'), attendre('.jeux-pays-villes option'), clic('.jeux-carte[data-mode="ou"]'), clic('[data-choix="cible"] [data-valeur="ville-pays"]'), (p) => p.waitForTimeout(800)] },
@@ -1157,6 +1230,7 @@ const ECRANS = [
   { nom: 'jeux-ou-pays', actions: [module('quiz-pays'), attendre('.jeux-pays-villes option'), clic('.jeux-carte[data-mode="ou"]'), clic('[data-choix="cible"] [data-valeur="pays"]'), clic('[data-choix="zone"] [data-valeur="europe"]'), clic('.jeux-jouer'), attendre('.bf-jeu .jeux-ou-aide'), (p) => p.waitForTimeout(3000), (p) => p.mouse.click(Math.round(p.viewportSize().width * 0.5), Math.round(p.viewportSize().height * 0.3)), (p) => p.waitForTimeout(2500)] },
   { nom: 'jeux-fiches', actions: [module('quiz-pays'), attendre('.jeux-zones small:not(:empty)'), clic('.jeux-carte[data-mode="fiches"]'), attendre('.jeux-fiche-ligne'), clic('[data-choix="zoneFiches"] [data-valeur="europe"]'), (p) => p.waitForTimeout(800)] },
   { nom: 'jeux-fiche', actions: [module('quiz-pays'), attendre('.jeux-zones small:not(:empty)'), clic('.jeux-carte[data-mode="fiches"]'), attendre('.jeux-fiche-ligne'), clic('[data-choix="zoneFiches"] [data-valeur="europe"]'), clic('.jeux-fiche-ligne[data-code="CH"]'), attendre('.bf-jeu .jeux-fiche'), (p) => p.waitForTimeout(3500)] },
+  { nom: 'jeux-fiche-sommet', actions: [module('quiz-pays'), attendre('.jeux-zones small:not(:empty)'), clic('.jeux-carte[data-mode="fiches"]'), attendre('.jeux-fiche-ligne'), clic('[data-choix="zoneFiches"] [data-valeur="afrique"]'), clic('.jeux-fiche-ligne[data-code="TN"]'), attendre('.bf-jeu .jeux-fiche'), (p) => p.waitForTimeout(3500)] },
   { nom: 'jeux-fiche-suivante', actions: [module('quiz-pays'), attendre('.jeux-zones small:not(:empty)'), clic('.jeux-carte[data-mode="fiches"]'), attendre('.jeux-fiche-ligne'), clic('[data-choix="zoneFiches"] [data-valeur="europe"]'), clic('.jeux-fiche-ligne[data-code="MC"]'), attendre('.bf-jeu .jeux-fiche'), clic('.bf-jeu .jeux-fiche-suivante'), (p) => p.waitForTimeout(3500)] },
   { nom: 'jeux-liste', actions: [module('quiz-pays'), attendre('.jeux-jouer'), clic('.jeux-carte[data-mode="liste"]'), clic('[data-choix="zone"] [data-valeur="europe"]'), clic('.jeux-jouer'), attendre('.bf-jeu .jeux-saisie input'), ...['France', 'Suisse', 'Italie', 'Norvège'].map((nom) => (p) => p.fill('.bf-jeu .jeux-saisie input', nom)), (p) => p.waitForTimeout(3000)] },
   { nom: 'jeux-resultat', actions: [module('quiz-pays'), attendre('.jeux-jouer'), clic('.jeux-carte[data-mode="liste"]'), clic('[data-choix="zone"] [data-valeur="europe"]'), clic('.jeux-jouer'), attendre('.bf-jeu .jeux-saisie input'), ...['France', 'Suisse', 'Italie', 'Espagne'].map((nom) => (p) => p.fill('.bf-jeu .jeux-saisie input', nom)), clic('.bf-jeu .jeux-abandon'), (p) => p.waitForTimeout(3000)] },
@@ -1307,7 +1381,11 @@ async function main() {
   console.log(`\nCaptures et rapport dans ${DOSSIER}/`);
 }
 
-main().catch((erreur) => {
-  console.error(erreur);
-  process.exit(1);
-});
+// Importé par scripts/parcours.mjs pour ses écrans : ne se lance que appelé directement
+export { ECRANS, FORMATS, changerLangue, textesVisibles, RESSEMBLE_AU_FRANCAIS, BULLETIN_SIMULE };
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch((erreur) => {
+    console.error(erreur);
+    process.exit(1);
+  });
+}

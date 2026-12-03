@@ -7,7 +7,7 @@ import { langue } from './preferences.js';
 import { requete as requeteReseau, messageErreur } from './requete.js';
 import {
   normaliser, trierResultats, ajouterRecent, retirerRecent, recentsCorrespondants,
-  fusionnerAvecRecents, lireCoordonnees,
+  fusionnerAvecRecents, lireCoordonnees, planetesCorrespondantes,
 } from './recherche-calcul.js';
 
 const URL_PHOTON = 'https://photon.komoot.io/api/';
@@ -38,6 +38,11 @@ const resultatGps = ({ lat, lng }) => ({
   bounds: null,
   cle: 'gps',
 });
+
+// Planètes du système solaire, en tête de liste : les choisir mène à la vue de l'espace (lune-bulle.js)
+const resultatsPlanetes = (q) => planetesCorrespondantes(q).map((id) => ({
+  nom: t(`planete.${id}.nom`), type: 'planete', lieux: '', icone: '', planete: id, cle: `planete:${id}`,
+}));
 
 export function initRecherche(map) {
   const racine = document.createElement('div');
@@ -103,6 +108,20 @@ export function initRecherche(map) {
     const icone = document.createElement('span');
     icone.className = 'rech-icone';
     icone.textContent = r.icone;
+    if (r.planete) {
+      icone.classList.add('rech-icone-planete');
+      import('./planetes-dessin.js').then(async ({ chargerTextures, imagePlanete }) => {
+        await chargerTextures();
+        // L'image est gardée en cache par planetes-dessin.js : chaque ligne a sa copie
+        const source = imagePlanete(r.planete, 28);
+        if (!source) return;
+        const toile = document.createElement('canvas');
+        toile.width = source.width;
+        toile.height = source.height;
+        toile.getContext('2d').drawImage(source, 0, 0);
+        icone.replaceChildren(toile);
+      }).catch(() => {}); // sans textures (hors ligne au premier essai) : l'icône reste vide
+    }
 
     const textes = document.createElement('div');
     textes.className = 'rech-textes';
@@ -214,7 +233,7 @@ export function initRecherche(map) {
   // des résultats du service déjà affichés restent jusqu'aux suivants
   function afficherRecentsCorrespondants(q) {
     if (listeService && !liste.hidden) return;
-    const items = recentsCorrespondants(lireRecents(), q).map((r) => ({ ...r, recent: true }));
+    const items = [...resultatsPlanetes(q), ...recentsCorrespondants(lireRecents(), q).map((r) => ({ ...r, recent: true }))];
     if (items.length) dessiner(items);
     else fermerListe();
   }
@@ -259,7 +278,7 @@ export function initRecherche(map) {
           .map((f) => normaliser(f, t('rech.sans-nom'))),
         { q, centre: { lng: c.lng, lat: c.lat } }
       );
-      const liste = fusionnerAvecRecents(items, lireRecents(), q);
+      const liste = [...resultatsPlanetes(q), ...fusionnerAvecRecents(items, lireRecents(), q)];
 
       attente.hidden = true;
       requeteAffichee = q;
@@ -269,7 +288,7 @@ export function initRecherche(map) {
       if (e.name === 'AbortError') return;
       attente.hidden = true;
       // Les récentes qui correspondent restent proposées sans réseau
-      const recents = recentsCorrespondants(lireRecents(), q).map((r) => ({ ...r, recent: true }));
+      const recents = [...resultatsPlanetes(q), ...recentsCorrespondants(lireRecents(), q).map((r) => ({ ...r, recent: true }))];
       if (recents.length) dessiner(recents);
       else afficherMessage(t('meteo.recherche-erreur', { message: messageErreur(e) }));
       console.warn('Recherche :', e);
@@ -369,6 +388,15 @@ export function initRecherche(map) {
     fermerListe();
 
     saisie.value = r.nom;
+    if (r.planete) {
+      // Ni repère ni récente : on part dans l'espace, la planète derrière la Terre
+      retirerRepere();
+      window.dispatchEvent(new CustomEvent('montis:montrer-planete', { detail: { id: r.planete } }));
+      majEffacer();
+      saisie.blur();
+      if (mobile()) racine.classList.remove('ouverte');
+      return;
+    }
     memoriser(r);
     poserRepere(r);
     aller(r);

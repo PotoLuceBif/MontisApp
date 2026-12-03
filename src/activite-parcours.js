@@ -35,13 +35,14 @@ const icone = (dessin) => `<svg aria-hidden="true" viewBox="0 0 24 24">${dessin}
 export function creerActiviteParcours(map, activite, { fermerMenu = () => {}, ouvrirMenu = () => {} } = {}) {
   const panneau = document.createElement('div');
   panneau.className = 'parcours';
+  // Même ordre pour toutes les activités (demande du propriétaire du 3 décembre 2026, « c'est le foutoir ») :
+  // partir, puis Préparer, puis ce qui est propre à l'activité (À découvrir, ou Conditions), puis Mes parcours
   panneau.innerHTML = `
-    <div class="rando-actions-principales" role="group" ${ta('aria-label', 'parcours.actions')}>
+    <button type="button" class="para-bouton parcours-sortie-libre"><i aria-hidden="true"></i><span ${ti('sortie-libre.demarrer')}>${t('sortie-libre.demarrer')}</span></button>
+    <h4 class="activite-titre" ${ti('activite.preparer')}>${t('activite.preparer')}</h4>
+    <div class="rando-actions-principales deux" role="group" ${ta('aria-label', 'parcours.actions')}>
       <button type="button" class="rando-action-principale parcours-creer">${icone(ICONES.creer)}${tt('parcours.creer')}</button>
       <button type="button" class="rando-action-principale parcours-zone">${icone(ICONES.zone)}${tt('parcours.rechercher-ici')}</button>
-      <label class="rando-importer rando-action-principale">${icone(ICONES.importer)}${tt('parcours.importer')}
-        <input type="file" class="rando-fichier parcours-fichier" accept=".gpx,application/gpx+xml,application/xml,text/xml">
-      </label>
     </div>
     <div class="pc-recherche"${activite.sansRecherche ? ' hidden' : ''}>
       <input type="text" class="rando-champ parcours-recherche" ${ta('placeholder', activite.placeholder)} autocomplete="off" spellcheck="false" inputmode="search" ${ta('aria-label', activite.placeholder)}>
@@ -54,13 +55,17 @@ export function creerActiviteParcours(map, activite, { fermerMenu = () => {}, ou
     </div>
     <p class="note parcours-message" role="status" aria-live="polite" hidden></p>
     <div class="rando-liste parcours-liste" hidden></div>
+    <h4 class="activite-titre activite-titre-propre" ${ti(activite.titreSection ?? 'activite.a-decouvrir')}>${t(activite.titreSection ?? 'activite.a-decouvrir')}</h4>
     <div class="pc-entrees"></div>
     <div class="pc-sections"></div>
+    <div class="pc-options"></div>
+    <h4 class="activite-titre" ${ti('parcours.mes')}>${t('parcours.mes')}</h4>
     <section class="parcours-mes" hidden>
-      <h3 ${ti('parcours.mes')}>${t('parcours.mes')}</h3>
       <div class="parcours-mes-liste"></div>
     </section>
-    <div class="pc-options"></div>
+    <label class="parcours-importer">${icone(ICONES.importer)}<span ${ti('parcours.importer')}>${t('parcours.importer')}</span>
+      <input type="file" class="rando-fichier parcours-fichier" accept=".gpx,application/gpx+xml,application/xml,text/xml">
+    </label>
     <details class="rando-outils">
       <summary ${ti('commun.a-propos')}>${t('commun.a-propos')}</summary>
       <div class="rando-outils-contenu" data-i18n-html="${activite.aPropos}">${t(activite.aPropos)}</div>
@@ -419,6 +424,13 @@ export function creerActiviteParcours(map, activite, { fermerMenu = () => {}, ou
   window.addEventListener('montis:demande', (event) => {
     if (event.detail === cleCreation) reprendreCreation();
   });
+  // Partir sans parcours et enregistrer sa sortie (2 décembre 2026) : elle ira dans Mes traces
+  const TYPES_SORTIE = { rando: 'rando', velo: 'velo', skirando: 'ski' };
+  $('.parcours-sortie-libre').addEventListener('click', () => {
+    fermerMenu();
+    import('./sortie-libre.js').then((m) => m.demarrerSortieLibre(map, { type: TYPES_SORTIE[activite.id] ?? 'rando' }))
+      .catch((erreur) => console.warn('Sortie libre indisponible :', erreur));
+  });
   $('.parcours-creer').addEventListener('click', () => {
     annoncerOutilActivite();
     fermerMenu();
@@ -449,6 +461,8 @@ export function creerActiviteParcours(map, activite, { fermerMenu = () => {}, ou
   (activite.sections?.(map, outils) ?? []).forEach((section) => $('.pc-sections').append(section));
   const options = activite.options?.(map, outils);
   if (options) $('.pc-options').append(options);
+  // Rien de propre à l'activité : pas de titre de section vide
+  $('.activite-titre-propre').hidden = !['.pc-entrees', '.pc-sections', '.pc-options'].some((s) => $(s).children.length);
   const crochets = activite.crochets?.(map, outils) ?? {};
   // « Rechercher ici » propre à l'activité (itinéraires de ski de rando d'OSM), à la place de Waymarked Trails
   const zone = activite.zone?.(map, { ...outils, afficherMessage, liste }) ?? null;

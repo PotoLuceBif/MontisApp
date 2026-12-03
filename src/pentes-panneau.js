@@ -181,6 +181,7 @@ export function creerOptionPentes(map) {
     erreurs = 0;
     couche.afficher(genre);
     majChoix();
+    window.dispatchEvent(new CustomEvent('montis:pentes-change', { detail: { genre } }));
   }
   // Pour une pratique qui les allume par défaut (ski de rando), sans importer ce module
   etat.pentes = { choix: () => couche.choix, choisir };

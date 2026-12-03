@@ -3,7 +3,7 @@ import {
   passageAstre,
   angleApparent, choisirEtiquettes, cretesCap, dedoublonner, directionCamera, directionVers, ecartCap, estVisible,
   pointA, pointCardinal, projeter, relierCretes, champHorizontal, choisirDepart, positionUtilisable,
-  refraction, hauteurApparente, trajetAstre, profilHorizon, leverCoucherReels,
+  refraction, hauteurApparente, trajetAstre, profilHorizon, leverCoucherReels, pasRayon, poidsZones,
 } from '../src/panorama-calcul.js';
 
 const chamonix = { lng: 6.8694, lat: 45.9237, altitude: 1035 };
@@ -135,6 +135,46 @@ describe('lignes de crête', () => {
     expect(lignes).toHaveLength(1);
     expect(lignes[0].horizon).toBe(true);
     expect(lignes[0].points.map((p) => p.d)).toEqual([8000, 60000, 8000]);
+  });
+});
+
+describe('relief lu sans marches', () => {
+  it('ne fait jamais un pas plus large qu’un pixel du relief', () => {
+    expect(pasRayon(60000)).toBe(500);
+    expect(pasRayon(60000, 212)).toBe(212);
+    expect(pasRayon(1000, 26)).toBe(25); // jamais sous 25 m
+  });
+
+  it('passe en fondu d’une précision à la suivante près de la limite', () => {
+    const rayons = [6000, 25000, 100000];
+    expect(poidsZones(3000, rayons)).toEqual([{ zone: 0, poids: 1 }]);
+    expect(poidsZones(4800, rayons)).toEqual([{ zone: 0, poids: 1 }]);
+    const milieu = poidsZones(5400, rayons);
+    expect(milieu.map((p) => p.zone)).toEqual([0, 1]);
+    expect(milieu[0].poids).toBeCloseTo(0.5);
+    expect(milieu[1].poids).toBeCloseTo(0.5);
+    expect(poidsZones(6000, rayons)[0]).toEqual({ zone: 0, poids: 0 });
+    expect(poidsZones(6001, rayons)).toEqual([{ zone: 1, poids: 1 }]);
+    expect(poidsZones(99000, rayons)).toEqual([{ zone: 2, poids: 1 }]); // dernière zone : pas de fondu
+    expect(poidsZones(150000, rayons)).toEqual([{ zone: 2, poids: 1 }]);
+  });
+
+  it('ne laisse pas une bosse dans l’imprécision du relief cacher la chaîne au loin', () => {
+    // Le cas du Brévent : 3 m au-dessus des yeux à 50 m (3,4°), la chaîne à 15 km un peu plus bas en angle
+    const depuis = { lng: 6.8381, lat: 45.9375, altitude: 2414 };
+    const relief = (lng, lat, d) => (d <= 60 ? 2417 : d < 14000 ? 1500 : d < 15500 ? 3300 : 1500);
+    const horizon = cretesCap(depuis, 66, relief, { distanceMax: 20000 }).find((c) => c.horizon);
+    expect(horizon.d).toBeGreaterThan(14000);
+    expect(horizon.h).toBe(3300);
+  });
+
+  it('attrape une crête lointaine étroite dans tous les caps voisins', () => {
+    const depuis = { lng: 7, lat: 46, altitude: 1000 };
+    // Une arête de 250 m de large à 60 km, 3 000 m ; relief lu en pixels de 212 m à cette distance
+    const arete = (lng, lat, d) => (Math.abs(d - 60000) < 125 ? 3000 : 1000);
+    arete.pixel = () => 212;
+    const hauteurs = [0, 0.5, 1, 1.5, 2].map((cap) => cretesCap(depuis, cap, arete).find((c) => c.horizon).h);
+    expect(hauteurs.every((h) => h === 3000)).toBe(true);
   });
 });
 
@@ -304,5 +344,44 @@ describe('passageAstre', () => {
   });
   it('tient compte du relief', () => {
     expect(passageAstre(trajet, 4, () => 20)).toBeNull();
+  });
+});
+
+describe('boussole', () => {
+  it('déclinaison magnétique : ordre de grandeur en France, nulle loin de l\'Europe', async () => {
+    const { declinaisonMagnetique } = await import('../src/panorama-calcul.js');
+    const d = new Date(Date.UTC(2026, 11, 2));
+    expect(declinaisonMagnetique(45.92, 6.87, d)).toBeGreaterThan(2.5);
+    expect(declinaisonMagnetique(45.92, 6.87, d)).toBeLessThan(4);
+    expect(declinaisonMagnetique(48.86, 2.35, d)).toBeGreaterThan(1.2);
+    expect(declinaisonMagnetique(48.86, 2.35, d)).toBeLessThan(2.6);
+    expect(declinaisonMagnetique(48.39, -4.49, d)).toBeLessThan(0.5);
+    expect(declinaisonMagnetique(40.7, -74, d)).toBe(0);
+  });
+  it('roulis : nul téléphone droit, égal à la rotation autour de la caméra, compensé en paysage', async () => {
+    const { roulisCamera } = await import('../src/panorama-calcul.js');
+    // Angles du W3C d'une position donnée par les axes de l'appareil (colonnes x, y, z dans est, nord, haut)
+    const euler = (x, y, z) => {
+      const deg = 180 / Math.PI;
+      return { alpha: Math.atan2(-y[0], y[1]) * deg, beta: Math.asin(y[2]) * deg, gamma: Math.atan2(-x[2], z[2]) * deg };
+    };
+    // Debout face au nord, penché de θ dans le sens inverse des aiguilles d'une montre
+    const pose = (theta) => {
+      const [c, s] = [Math.cos((theta * Math.PI) / 180), Math.sin((theta * Math.PI) / 180)];
+      return euler([c, 0, s], [-s, 0, c], [0, -1, 0]);
+    };
+    expect(Math.abs(roulisCamera({ alpha: 0, beta: 90, gamma: 0 }))).toBeLessThan(1e-6);
+    expect(roulisCamera(pose(20))).toBeCloseTo(20, 3);
+    expect(roulisCamera(pose(-35))).toBeCloseTo(-35, 3);
+    // Écran tourné de 90° (paysage) : compté depuis l'écran
+    expect(roulisCamera(pose(90), 90)).toBeCloseTo(0, 3);
+  });
+  it('lissage du cap : amortit le tremblement, suit un vrai mouvement, passe le nord', async () => {
+    const { lisserCap } = await import('../src/panorama-calcul.js');
+    expect(lisserCap(100, 102, 16)).toBeLessThan(100.3);
+    expect(lisserCap(100, 150, 16)).toBeGreaterThan(115);
+    const c = lisserCap(359, 1, 1000);
+    expect(c < 2 || c > 358).toBe(true);
+    expect(lisserCap(null, 370, 16)).toBe(10);
   });
 });

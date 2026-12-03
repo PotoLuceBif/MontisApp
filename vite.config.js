@@ -97,13 +97,16 @@ function langueChoisie() {
 
 const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
 
+const DANS_WORKTREE = /[\\/]\.claude[\\/]worktrees[\\/]/.test(process.cwd());
+
 export default defineConfig({
   plugins: [serviceWorker(), relais(), langueChoisie()],
   // Version affichée dans les Paramètres
   define: { __VERSION_MONTIS__: JSON.stringify(version) },
   // Les sessions parallèles travaillent dans .claude/worktrees/ : sans cela, chacune de leurs
-  // constructions rechargeait la page du serveur principal (captures bloquées au chargement)
-  server: { watch: { ignored: ['**/.claude/**', '**/captures/**'] } },
+  // constructions rechargeait la page du serveur principal (captures bloquées au chargement).
+  // Un serveur lancé dans un de ces dossiers, lui, doit les surveiller : sinon il ne voyait aucune modification
+  server: { watch: { ignored: [...(DANS_WORKTREE ? [] : ['**/.claude/**']), '**/captures/**'] } },
   optimizeDeps: { entries: ['index.html'] },
   build: {
     // MapLibre (1,1 Mo) dans son propre fichier : il change rarement, le navigateur et le

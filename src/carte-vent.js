@@ -18,7 +18,7 @@ import { creerVolume3D } from './vent-volume-3d.js';
 import { creerProfilVertical } from './vent-profil.js';
 import { creerPanneauCarte } from './panneau-carte.js';
 import { MINI_VENT, creerPastilleCouche, montrerCarte } from './couches-actives.js';
-import { dateHorsLigne, estHorsLigne, texteDonneesDu } from './hors-ligne.js';
+import { auRetourDuReseau, dateHorsLigne, estHorsLigne, texteDonneesDu } from './hors-ligne.js';
 import { PALETTE_CARTE, cadranVent, couleurInterface, heureCourte, iconeVent, libellesPaliersVent, palierVent, paletteInterface, texteProvenance } from './vent-cadran.js';
 import { formatAltitude, formatDistance, formatVent, imperial, libelleVent, nombre, valeurVent } from './unites.js';
 import { langue, surPreferences } from './preferences.js';
@@ -745,7 +745,7 @@ export function creerCarteVent(map) {
         statutVolume.classList.add('erreur');
         if (estHorsLigne()) poser(statutVolume, 'vent.hors-ligne-volume');
         else poser(statutVolume, 'vent.volume-erreur', { message: messageErreur(erreur) });
-        console.error('Chargement du volume de vent impossible :', erreur);
+        console.warn('Chargement du volume de vent impossible :', erreur);
       }
     } finally {
       clearTimeout(minuteurDelai);
@@ -959,7 +959,7 @@ export function creerCarteVent(map) {
         if (estHorsLigne()) poser(statut, 'vent.hors-ligne-carte');
         else if (erreur?.statut === 429) poser(statut, MESSAGE_LIMITE);
         else poser(statut, 'vent.carte-erreur', { message: messageErreur(erreur) });
-        console.error('Chargement de la carte de vent impossible :', erreur);
+        console.warn('Chargement de la carte de vent impossible :', erreur);
       }
     } finally {
       clearTimeout(minuteurDelai);
@@ -970,6 +970,13 @@ export function creerCarteVent(map) {
       }
     }
   }
+
+  // Carte ou volume en échec pendant une coupure : rechargés dès le retour du réseau
+  auRetourDuReseau(() => {
+    if (!actif) return;
+    if (erreurCarte) void chargerVent();
+    if (erreurVolume && vueActive === 'volume') void chargerProfilVolume();
+  });
 
   // Hauteur et échéance réutilisent les données déjà reçues pour la zone chargée
   selecteurNiveau.addEventListener('change', () => {

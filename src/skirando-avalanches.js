@@ -6,10 +6,11 @@ import { massifAuPoint, nomMassif, risqueDuMassif } from './skirando-calcul.js';
 import { chargerBulletin, chargerNeigeRecente, creerBulletinDetaille } from './bulletin-detaille.js';
 import { zonesExposees } from './bulletin-calcul.js';
 import { afficherPentesExposees, ZOOM_MIN_PENTES } from './pentes-couche.js';
-import { COULEURS_PENTE, SEUILS_PENTE, zonesVersTexte } from './pente-calcul.js';
+import { COULEURS_PENTE, COULEURS_RISQUE, SEUILS_PENTE, zonesVersTexte } from './pente-calcul.js';
 import { creerPastilleCouche } from './couches-actives.js';
 import { etat } from './options-carte.js';
 import { messageErreur } from './requete.js';
+import { auRetourDuReseau } from './hors-ligne.js';
 import { lire, ecrire } from './reglages.js';
 import { langue, surPreferences } from './preferences.js';
 import { poser, t } from './i18n.js';
@@ -17,6 +18,11 @@ import { poser, t } from './i18n.js';
 const URL_MASSIFS = '/data/avalanches/massifs.json';
 const ATTENTE_MS = 400;
 const MINI_PENTES = `<span class="mini-pentes">${SEUILS_PENTE.map((s) => `<i style="background: rgb(${COULEURS_PENTE[s].join(', ')})"></i>`).join('')}</span>`;
+// Mini-légende des pentes du bulletin : la couleur de chaque niveau de risque affiché (celles des pentes sinon)
+const miniRisque = (zones) => {
+  const niveaux = [...new Set(zones.map((z) => z.niveau).filter(Boolean))].sort();
+  return niveaux.length ? `<span class="mini-pentes">${niveaux.map((n) => `<i style="background: rgb(${COULEURS_RISQUE[n].join(', ')})"></i>`).join('')}</span>` : MINI_PENTES;
+};
 const CHEVRON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
 
 let chargementMassifs = null;
@@ -77,16 +83,18 @@ export function creerAvalanchesIci(map, { ouvrirMenu = () => {} } = {}) {
   let bulletinCourant = null; // { id, bulletin } du massif au centre, quand il est chargé
   let zonesAffichees = '';
   let pentesMasquees = false;
+  let zonesMontrees = []; // zones affichées (couleurs de la mini-légende)
   const pastille = creerPastilleCouche({
     ordre: 0,
     nom: () => t(map.getZoom() < ZOOM_MIN_PENTES ? 'pentes.trop-loin' : 'bulletin.pastille'),
-    legende: () => MINI_PENTES,
+    legende: () => miniRisque(zonesMontrees),
     onOuvrir: () => ouvrirMenu(),
     onRetirer: () => basculerExposees(false),
   });
 
   function appliquerExposees() {
     const zones = actif && exposeesVoulues && bulletinCourant?.id === massifCourant?.id ? zonesExposees(bulletinCourant.bulletin) : [];
+    zonesMontrees = zones;
     const texte = zonesVersTexte(zones);
     if (texte !== zonesAffichees) {
       zonesAffichees = texte;
@@ -223,6 +231,13 @@ export function creerAvalanchesIci(map, { ouvrirMenu = () => {} } = {}) {
     detailRendu = null;
     bulletinCourant = null; // les textes suivent la langue
     if (actif) void actualiser();
+  });
+  // Niveau et bulletin restés « pas de réseau » : relus dès le retour du réseau
+  auRetourDuReseau(() => {
+    if (!actif) return;
+    dernier = null;
+    detailRendu = null;
+    void actualiser();
   });
 
   return {

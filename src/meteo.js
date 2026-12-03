@@ -1,6 +1,6 @@
 import { lire, ecrire } from './reglages.js';
 import { Marker } from 'maplibre-gl';
-import { dateHorsLigne, estHorsLigne, texteDonneesDu } from './hors-ligne.js';
+import { auRetourDuReseau, dateHorsLigne, estHorsLigne, texteDonneesDu } from './hors-ligne.js';
 import { DECALAGE_PIN, creerPinSeul } from './pins.js';
 import { formatAltitude, formatNeige, formatPluie, formatTemp, formatVent } from './unites.js';
 import { langue, surPreferences } from './preferences.js';
@@ -213,11 +213,15 @@ export function creerRadarPluie(map) {
       poser(statut, 'radar.indisponible', { message: messageErreur(erreur) });
       actuel.disabled = false;
       majPastille();
-      console.error('Chargement du radar météo impossible :', erreur);
+      console.warn('Chargement du radar météo impossible :', erreur);
     } finally {
       if (controleur?.signal.aborted === false) actuel.disabled = false;
     }
   }
+
+  auRetourDuReseau(() => {
+    if (actif && sourceCourante === 'rainviewer' && statut.classList.contains('erreur')) void chargerImages();
+  });
 
   function choisirSource(source) {
     sourceCourante = source;
@@ -974,7 +978,7 @@ export function creerConditionsLocales(map) {
       if (estHorsLigne()) poser(statut, 'meteo.hors-ligne');
       else poser(statut, 'meteo.erreur', { message });
       boutonReessayer.hidden = false;
-      console.error('Chargement des prévisions météo impossible :', erreur);
+      console.warn('Chargement des prévisions météo impossible :', erreur);
     } finally {
       clearTimeout(minuteurDelai);
       if (controleur === requete) panneau.setAttribute('aria-busy', 'false');
@@ -1105,6 +1109,10 @@ export function creerConditionsLocales(map) {
 
   boutonChoisir.addEventListener('click', choisirSurCarte);
   boutonReessayer.addEventListener('click', () => void chargerPrevisions());
+  // Prévisions en échec pendant une coupure : rechargées dès le retour du réseau
+  auRetourDuReseau(() => {
+    if (actif && statut.classList.contains('erreur')) void chargerPrevisions();
+  });
   const suivreCentre = () => {
     annulerSelection();
     positionChoisie = false;

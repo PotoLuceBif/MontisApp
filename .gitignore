@@ -48,3 +48,7 @@ captures-360/
 
 # Mesures de performance de scripts/mesures.mjs
 mesures/
+parcours/
+accessibilite/
+*-journal.txt
+scripts/cache-fleuves-*

@@ -153,12 +153,14 @@ body:has(#menu-tiroir.ouvert) #barre-haut { left: calc(min(320px, 88vw) + 12px);
 }
 :where(.menu-contenu) input[type='number']:focus,
 :where(.menu-contenu) input[type='text']:focus { outline: 2px solid var(--accent); border-color: transparent; }
-.menu-contenu button:not([class]) {
+/* Bouton nu d'un menu : sans classe, ou dont la classe a été vidée (classList.remove laisse class="" : le même bouton
+   changeait d'allure après le premier choix, 3 décembre 2026). Jamais dans un sélecteur ni une barre d'onglets */
+.menu-contenu :not(.segments, .fond-parties, .fond-onglets, .relief-bascule, [role='tablist']) > button:is(:not([class]), [class='']) {
   height: 36px; margin: 2px 4px 6px 0; padding: 0 12px;
   border: 1px solid var(--bord); border-radius: 8px; background: var(--surface-2); color: var(--texte);
   font: 600 13px var(--police); cursor: pointer;
 }
-.menu-contenu button:not([class]):hover { background: var(--survol); }
+.menu-contenu :not(.segments, .fond-parties, .fond-onglets, .relief-bascule, [role='tablist']) > button:is(:not([class]), [class='']):hover { background: var(--survol); }
 
 /* Contrôles segmentés : onglets, 2D | 3D, thème */
 .segments, .fond-onglets, .relief-bascule {
@@ -637,6 +639,9 @@ svg.nuit .lune-cadran-astre { fill: var(--texte-2); opacity: 0.6; }
 .rech-effacer svg { width: 18px; height: 18px; }
 /* Dernières recherches : horloge sur l'icône, croix pour en oublier une */
 .rech-icone { position: relative; }
+/* Planète : petite image sur un fond d'espace */
+.rech-icone-planete { background: #0a0f24; }
+.rech-icone-planete canvas { width: 28px; height: 28px; }
 .rech-marque-recent {
   position: absolute; right: -4px; bottom: -4px; width: 16px; height: 16px;
   display: flex; align-items: center; justify-content: center;
@@ -1428,7 +1433,7 @@ body:has(#menu-tiroir.ouvert) #barre-haut { left: calc(min(352px, 88vw) + 22px);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+  *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
 }
 
 /* Navigation principale par espaces */
@@ -2560,6 +2565,8 @@ body:has(#menu-tiroir.ouvert) .visite-retour { display: none; }
 .pc-section h3 { margin: 0; color: var(--texte); font-size: 13.5px; font-weight: 700; }
 .pc-entrees { display: grid; gap: 5px; }
 .pc-entrees:empty, .pc-options:empty { display: none; }
+/* Sous son titre de section, le premier réglage ne laisse pas de vide */
+.pc-options > :first-child, .pc-options > :first-child > :first-child { margin-top: 0; }
 .pc-entree {
   display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 50px; padding: 6px 8px 6px 12px;
   border: 1px solid var(--bord); border-radius: 9px; background: var(--surface); color: var(--texte); font: inherit; text-align: left; cursor: pointer;
@@ -2694,6 +2701,51 @@ body:has(#menu-tiroir.ouvert) .visite-retour { display: none; }
 .guidage-option-trace.actif .interrupteur::after { transform: translateX(18px); background: var(--accent-texte); }
 .guidage-poche-rec { display: flex; align-items: center; gap: 7px; margin: 0; color: var(--texte-2); font-size: 12px; }
 .guidage-poche-rec[hidden] { display: none; }
+/* Sortie libre (2 décembre 2026) : bouton des activités, panneau de la sortie en cours */
+.parcours-sortie-libre { display: flex; align-items: center; justify-content: center; gap: 9px; width: 100%; min-height: 50px; margin: 4px 0 2px; font-weight: 750; font-size: 14.5px; border-color: color-mix(in srgb, #ff4d5e 55%, var(--bord)) !important; background: color-mix(in srgb, #ff4d5e 12%, var(--surface-2)) !important; }
+/* Panneaux d'activité en sections titrées, même ordre partout (3 décembre 2026) */
+.activite-titre { margin: 16px 2px 7px; color: var(--texte-2); font-size: 11px; font-weight: 750; letter-spacing: 0.06em; text-transform: uppercase; }
+.activite-titre[hidden] { display: none; }
+.rando-actions-principales.deux { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 0; }
+.rando-actions-principales.deux .rando-action-principale { min-height: 64px; }
+.parcours-importer {
+  position: relative; display: flex; align-items: center; gap: 10px; min-height: 46px; margin: 6px 0 4px; padding: 0 12px;
+  border: 1px dashed var(--bord); border-radius: 11px; color: var(--texte); font-size: 13px; font-weight: 650; cursor: pointer;
+}
+.parcours-importer:hover { border-color: var(--accent); background: var(--survol); }
+.parcours-importer:focus-within { outline: 3px solid color-mix(in srgb, var(--accent) 45%, transparent); outline-offset: 2px; }
+.parcours-importer svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.parcours-importer input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.skirando-pentes { margin-top: 10px; }
+.parcours-sortie-libre i, .sortie-libre-point { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #ff4d5e; box-shadow: 0 0 0 3px rgba(255, 77, 94, 0.22); }
+.sortie-libre { display: grid; gap: 12px; }
+.sortie-libre-etat:empty { display: none; }
+.sortie-libre-chrono { display: grid; justify-items: center; gap: 2px; }
+.sortie-libre-chrono span, .sortie-libre-stats span { color: var(--texte-2); font-size: 12px; font-weight: 600; }
+.sortie-libre-chrono strong { font: 800 40px/1.05 var(--police); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.sortie-libre-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.sortie-libre-stats div { display: grid; gap: 2px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); }
+.sortie-libre-stats strong { font-size: 18px; font-variant-numeric: tabular-nums; }
+.sortie-libre-rec { display: flex; align-items: center; justify-content: center; gap: 7px; margin: 0; color: var(--texte-2); font-size: 12px; }
+.sortie-libre-rec i { width: 8px; height: 8px; border-radius: 50%; background: #ff4d5e; animation: guidage-rec 1.6s ease-in-out infinite; }
+.sortie-libre-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.sortie-libre-actions .sortie-libre-recentrer { grid-column: 1 / -1; }
+.sortie-libre-actions button { min-height: 44px; }
+.sortie-libre-terminer { border-color: #ff4d5e !important; color: #ff6b78 !important; }
+/* Vérification de la position avant une sortie (3 décembre 2026) */
+.position-verif { max-width: 380px; }
+.position-verif-etat { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 12px; background: var(--surface-2); }
+.position-verif-etat p { color: var(--texte) !important; font-size: 14px !important; font-weight: 600; }
+.position-verif-icone { position: relative; flex: none; width: 26px; height: 26px; border-radius: 50%; border: 3px solid var(--accent); }
+[data-etat="recherche"] .position-verif-icone { border-right-color: transparent; animation: position-tourne 0.9s linear infinite; }
+[data-etat="affine"] .position-verif-icone, [data-etat="imprecise"] .position-verif-icone { border-color: #f5b041; animation: position-pulse 1.4s ease-in-out infinite; }
+[data-etat="ok"] .position-verif-icone { border-color: #3ddc97; background: #3ddc97; }
+[data-etat="ok"] .position-verif-icone::after { content: ''; position: absolute; left: 6px; top: 2px; width: 6px; height: 11px; border: solid #0b1026; border-width: 0 3px 3px 0; transform: rotate(45deg); }
+:is([data-etat="refus"], [data-etat="coupee"]) .position-verif-icone { border-color: #ff4d5e; background: #ff4d5e; }
+:is([data-etat="refus"], [data-etat="coupee"]) .position-verif-icone::after { content: '!'; position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font: 800 15px/1 var(--police); }
+@keyframes position-tourne { to { transform: rotate(360deg); } }
+@keyframes position-pulse { 50% { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) { .position-verif-icone { animation: none !important; } }
 .guidage-poche-rec i { width: 8px; height: 8px; border-radius: 50%; background: #ff4d5e; animation: guidage-rec 1.6s ease-in-out infinite; }
 @keyframes guidage-rec { 50% { opacity: .35; } }
 /* Position : point, cône de la boussole et flèche du déplacement (MapLibre place l'élément) */
@@ -3660,6 +3712,7 @@ body:has(#menu-tiroir.ouvert) .ski-fiche-recherche { left: calc(min(320px, 88vw)
 .bulletin-rose path { stroke: var(--surface); stroke-width: 1.2; }
 .bulletin-rose .bulletin-rose-calme { fill: var(--surface-2); }
 .bulletin-rose .ski-risque-1 { fill: #ccff66; }
+.bulletin-carte-aide { display: block; margin-top: 6px; color: var(--texte-2); font-size: 11.5px; line-height: 1.4; }
 .bulletin-rose .ski-risque-2 { fill: #ffff00; }
 .bulletin-rose .ski-risque-3 { fill: #ff9900; }
 .bulletin-rose .ski-risque-4, .bulletin-rose .ski-risque-5 { fill: #ff0000; }
@@ -3786,6 +3839,50 @@ body.sur-la-lune .lune-visite .lune-visite-panneau.bf { display: grid !important
 .lune-bulle-galaxie dd { margin: 0; font-weight: 600; }
 .lune-bulle-galaxie p { margin: 2px 0 0; }
 .lune-bulle-galaxie small { color: var(--texte-2); font-size: 11px; }
+/* Fiche d'une planète (Espace, 2 décembre 2026) : chiffres, visibilité cette nuit, missions ; la bulle défile si besoin */
+.lune-bulle.galaxie { max-height: min(78dvh, 640px); overflow-y: auto; overscroll-behavior: contain; }
+.lune-bulle-galaxie dt { width: 96px; }
+.lune-bulle-galaxie [data-planete][hidden] { display: none; }
+.lune-bulle-soir { padding: 7px 9px; border-radius: 10px; background: var(--accent-doux); color: var(--texte); font-weight: 600; }
+.lune-bulle-soir:empty { display: none; }
+/* « Visible cette nuit ? » : un appui pour choisir d'où regarder (ta position ou une ville), 3 décembre 2026 */
+.lune-bulle-nuit { display: grid; gap: 6px; }
+.lune-bulle-nuit [hidden] { display: none !important; }
+.lune-bulle .lune-bulle-verifier {
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 8px 10px; border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); background: var(--accent-doux); color: var(--texte); font-weight: 600; text-align: left;
+}
+.lune-bulle-verifier svg, .planete-lieu-ici svg, .planete-lieu-recherche svg {
+  width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
+}
+.lune-bulle-verifier svg { color: var(--accent); }
+.lune-bulle-depuis { margin: 0; color: var(--texte-2); font-size: 12px; }
+.lune-bulle-depuis .lien { min-height: 0; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; }
+.lune-bulle-lieu { display: grid; gap: 6px; }
+.lune-bulle .planete-lieu-ici {
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 8px 10px; border-radius: 10px;
+  border: 1px solid var(--bord); background: var(--surface-2, var(--surface)); color: var(--texte); font-weight: 600; text-align: left;
+}
+.planete-lieu-recherche {
+  display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--bord); background: var(--surface); color: var(--texte-2);
+}
+.planete-lieu-recherche input { flex: 1; min-width: 0; height: 38px; border: 0; background: none; color: var(--texte); font: inherit; font-size: 16px; outline: none; }
+.planete-lieu-recherche:focus-within { border-color: var(--accent); }
+:root .planete-lieu-recherche input:is(:focus, :focus-visible) { outline: none !important; border: 0; box-shadow: none !important; } /* le cadre du champ montre déjà le focus */
+.planete-lieu-message { margin: 0; color: var(--texte-2); font-size: 12px; }
+.planete-lieu-resultats { display: grid; gap: 2px; max-height: 180px; overflow-y: auto; }
+.lune-bulle .planete-lieu-resultats button {
+  display: grid; gap: 1px; width: 100%; min-height: 40px; padding: 6px 10px; border-radius: 8px; border: 0; background: none; color: var(--texte); text-align: left; white-space: normal;
+}
+.lune-bulle .planete-lieu-resultats button:hover { background: var(--accent-doux); }
+.planete-lieu-resultats small { color: var(--texte-2); font-size: 11.5px; }
+.lune-bulle-missions { color: var(--texte-2); font-size: 12px; }
+.lune-bulle-missions strong { color: var(--texte); font-size: 12px; }
+/* Bande « Dans l'espace » : astres sur fond d'espace */
+.bande-astre { display: grid; width: 40px; height: 40px; flex: none; place-items: center; border-radius: 10px; background: #070b1c; overflow: hidden; }
+.bande-astre canvas { width: 34px; height: 34px; }
+.bande-astre > svg { width: 30px; height: 30px; }
+.bande-soleil { display: block; width: 26px; height: 26px; border-radius: 50%; background: radial-gradient(circle at 45% 42%, #fffbe6, #ffd36b 55%, #ff9f3a); box-shadow: 0 0 10px rgba(255, 196, 90, 0.55); }
 .lune-visiter {
   display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 4px; padding: 10px 12px; border: 1px solid var(--bord); border-radius: 12px;
   background: var(--surface-2); color: var(--texte); text-align: left; cursor: pointer; font-family: var(--police);
@@ -3941,15 +4038,19 @@ body.sur-la-lune .lune-visite .lune-visite-panneau.bf { display: grid !important
 /* Flèche de la Lune en mode espace, sur la Terre (lune-bulle.js) */
 .astre-indice { position: absolute; top: 0; left: 0; z-index: 3; width: 0; height: 0; padding: 0; border: 0; background: none; cursor: pointer; }
 .astre-indice[hidden] { display: none; }
-.astre-indice-lune {
-  position: absolute; left: -16px; top: -16px; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%;
-  background: var(--surface); color: var(--texte); box-shadow: 0 0 0 1px var(--bord), 0 0 12px 2px rgb(220 228 255 / .3);
+/* Comme la Terre au bord du ciel lunaire (.terre-ciel.bord) : l'astre seul, son halo, la même flèche */
+.astre-indice-image, .astre-indice-lune {
+  position: absolute; left: -13px; top: -13px; width: 26px; height: 26px; border-radius: 50%;
+  filter: drop-shadow(0 0 1.5px rgb(14 20 42 / .9)) drop-shadow(0 0 8px rgb(225 232 255 / .55));
 }
-.astre-indice-lune .lune-icone { width: 30px; height: 30px; }
-.astre-indice-fleche { position: absolute; left: -25px; top: -25px; width: 50px; height: 50px; pointer-events: none; }
+.astre-indice-image[hidden], .astre-indice-lune[hidden] { display: none; }
+.astre-indice-image { filter: brightness(1.3) drop-shadow(0 0 1.5px rgb(14 20 42 / .9)) drop-shadow(0 0 8px rgb(225 232 255 / .55)); }
+.astre-indice-lune { display: grid; place-items: center; }
+.astre-indice-lune .lune-icone { width: 26px; height: 26px; }
+.astre-indice-fleche { position: absolute; left: -17px; top: -17px; width: 34px; height: 34px; pointer-events: none; }
 .astre-indice-fleche::before {
-  content: ''; position: absolute; left: 50%; top: -1px; margin-left: -6px;
-  border: 6px solid transparent; border-bottom: 8px solid rgb(236 240 255 / .9); border-top: 0;
+  content: ''; position: absolute; left: 50%; top: -7px; margin-left: -5px; border: 5px solid transparent; border-top: 0; border-bottom: 7px solid #c3c9d6;
+  filter: drop-shadow(0 0 2px rgb(14 20 42 / .8));
 }
 
 /* Logo de la Terre (Quitter la Lune, Retourner sur la Terre) : continents pleins dans un cercle */
@@ -4013,6 +4114,13 @@ body.sur-la-lune .lune-visite .lune-visite-panneau.bf { display: grid !important
 .jeux-carte-textes strong { font-size: 15.5px; font-weight: 750; }
 .jeux-carte-textes > span { color: var(--texte-2); font-size: 12.5px; line-height: 1.35; }
 .jeux-carte-record { color: var(--accent); font-size: 11.5px; font-weight: 650; }
+/* Accueil des jeux : les jeux en tuiles (trois par ligne), la révision dessous (1er décembre 2026) */
+.jeux-groupe { margin: 2px 2px -4px; color: var(--texte-2); font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+.jeux-tuiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.jeux-carte.jeux-tuile { flex-direction: column; justify-content: center; gap: 8px; min-height: 96px; padding: 12px 4px 10px; text-align: center; }
+.jeux-tuile .jeux-carte-icone { flex: 0 0 auto; width: 44px; height: 44px; }
+.jeux-tuile strong { font-size: 12.5px; font-weight: 700; line-height: 1.2; }
+#menu-vue-jeux .menu-module > .menu-ligne { display: none; }
 .jeux-carte-record[hidden] { display: none; }
 .jeux-carte-fleche { flex: 0 0 18px; width: 18px; height: 18px; fill: none; stroke: var(--texte-2); stroke-width: 2; }
 .jeux-retour-cartes {
@@ -4041,6 +4149,8 @@ body.sur-la-lune .lune-visite .lune-visite-panneau.bf { display: grid !important
 .jeux-credits { font-size: 11px !important; }
 
 .bf-jeu .bf-corps { display: grid; gap: 10px; }
+/* Fiche d'un pays sur téléphone : la moitié basse de l'écran, le pays visible au-dessus (2 décembre 2026) */
+@media (max-width: 700px) { :root .bf.bf-jeu.jeux-en-fiche { max-height: 50dvh; overflow-y: auto; } }
 .jeux-consigne { margin: 0; font-size: 14px; font-weight: 650; text-align: center; }
 .jeux-drapeau {
   display: block; width: min(220px, 70%); aspect-ratio: 4 / 3; margin: 2px auto 0; object-fit: cover;
@@ -4058,6 +4168,53 @@ body.sur-la-lune .lune-visite .lune-visite-panneau.bf { display: grid !important
 .jeux-choix button:disabled, .jeux-suggestions button:disabled { cursor: default; opacity: 0.55; }
 .jeux-choix button.juste, .jeux-suggestions button.juste { border-color: #3ddc97; background: rgba(61, 220, 151, 0.2); opacity: 1; }
 .jeux-choix button.faux, .jeux-suggestions button.faux { border-color: #ff5c7a; background: rgba(255, 92, 122, 0.2); opacity: 1; }
+/* Forme (lot P.4c) : la silhouette au-dessus des réponses, son indice dessous */
+.jeux-forme { display: grid; justify-items: center; gap: 6px; margin-bottom: 10px; }
+.jeux-forme svg { width: min(100%, 180px); height: 150px; }
+.jeux-forme .pays { fill: #c9b6ff; fill-rule: evenodd; stroke: #ffffff; stroke-width: 0.6; vector-effect: non-scaling-stroke; }
+.jeux-forme .voisin { fill: rgba(255, 255, 255, 0.1); stroke: rgba(255, 255, 255, 0.35); stroke-width: 0.8; vector-effect: non-scaling-stroke; }
+.jeux-indice {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px; border: 1px solid var(--bord); border-radius: 999px;
+  background: transparent; color: var(--texte-2); font: 650 13px/1 var(--police); cursor: pointer;
+}
+.jeux-indice:hover { color: var(--texte); background: var(--survol); }
+.jeux-indice svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.jeux-indice-texte { margin: 0; text-align: center; }
+/* Surface : un pays par bouton, son rang (à ranger) et sa surface (à la réponse) */
+.jeux-choix-surface button { display: grid; justify-items: center; gap: 4px; }
+.jeux-choix-surface.rang { grid-template-columns: minmax(0, 1fr); }
+/* Résumé de Surface à cinq : silhouettes côte à côte à la même échelle (3 décembre 2026) */
+.jeux-revue-fin { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--bord); }
+.jeux-revue-fin strong { font-size: 26px; line-height: 1; }
+.jeux-revue-fin strong small { color: var(--texte-2); font-size: 15px; font-weight: 600; }
+.jeux-revue-fin .jeux-rejouer { flex: 1; max-width: 220px; }
+.jeux-surface-echelle { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; align-items: start; margin-top: 4px; }
+.jeux-surface-echelle figure { display: grid; gap: 4px; margin: 0; min-width: 0; }
+.jeux-surface-echelle figure[data-code] { padding: 4px 2px; border: 1px solid transparent; border-radius: 10px; cursor: pointer; }
+.jeux-surface-echelle figure[data-code]:hover { background: var(--survol); }
+.jeux-surface-echelle figure[aria-pressed='true'] { border-color: #22d3ee; background: color-mix(in srgb, #22d3ee 14%, transparent); }
+.jeux-surface-echelle figure[role='listitem'] { padding: 4px 2px; border: 1px solid transparent; }
+.jeux-surface-echelle svg { width: 100%; aspect-ratio: 1; overflow: visible; }
+.jeux-surface-echelle path { fill: color-mix(in srgb, #22d3ee 35%, transparent); stroke: #22d3ee; stroke-width: 1.3; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.jeux-surface-echelle .juste path { fill: color-mix(in srgb, #3ddc97 35%, transparent); stroke: #3ddc97; }
+.jeux-surface-echelle .faux path { fill: color-mix(in srgb, #ff5c7a 35%, transparent); stroke: #ff5c7a; }
+.jeux-surface-echelle figcaption em { color: #ff5c7a; font-size: 10.5px; font-style: normal; font-weight: 600; }
+.jeux-surface-echelle figcaption { display: grid; justify-items: center; gap: 1px; min-width: 0; text-align: center; font-size: 11.5px; line-height: 1.25; }
+.jeux-surface-echelle figcaption b { color: var(--accent); }
+.jeux-surface-echelle figcaption span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--texte); font-weight: 600; }
+.jeux-surface-echelle figcaption small { color: var(--texte-2); font-size: 10.5px; }
+.jeux-surface-echelle-note { margin: 0; text-align: center; }
+.jeux-choix-surface.rang button { grid-template-columns: 26px minmax(0, 1fr) auto; justify-items: start; align-items: center; text-align: left; }
+.jeux-rang:empty { visibility: hidden; }
+.jeux-choix-surface:not(.rang) .jeux-rang { display: none; }
+.jeux-rang {
+  display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%;
+  background: var(--accent); color: var(--accent-texte); font: 800 13px/1 var(--police);
+}
+.jeux-choix-surface button.range { border-color: var(--accent); }
+.jeux-surface-km { color: var(--texte-2); font-size: 12px; font-weight: 600; }
+.jeux-surface-km:empty { display: none; }
+.jeux-surface-aide { margin: 6px 0 0; text-align: center; }
 .jeux-saisie { display: flex; gap: 6px; }
 .jeux-saisie input {
   flex: 1; min-width: 0; min-height: 46px; padding: 0 12px; border: 1px solid var(--bord); border-radius: 10px;
@@ -4139,6 +4296,20 @@ body.sur-la-lune .lune-visite .lune-visite-panneau.bf { display: grid !important
   background: transparent; color: var(--accent); font: 700 14px/1 var(--police); cursor: pointer;
 }
 .jeux-reviser-avant:hover { background: var(--survol); }
+/* « Plus d'options » : réglages hors du jeu (éclairage), repliés et discrets sous les boutons */
+.jeux-plus { margin-top: 2px; }
+.jeux-plus summary {
+  display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; list-style: none;
+  color: var(--texte-2); font-size: 12.5px; font-weight: 600; cursor: pointer;
+}
+.jeux-plus summary::-webkit-details-marker { display: none; }
+.jeux-plus summary:hover { color: var(--texte); }
+.jeux-plus summary svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .2s; }
+.jeux-plus[open] summary svg { transform: rotate(180deg); }
+.jeux-plus-resume:not(:empty)::before { content: '· '; }
+.jeux-plus-resume { color: var(--texte-2); font-size: 12px; font-weight: 500; }
+.jeux-plus[open] .jeux-plus-resume { display: none; }
+.jeux-plus .jeux-reglage { padding: 2px 0 6px; }
 
 /* Revue des erreurs */
 .jeux-revue { display: grid; gap: 10px; }
@@ -4247,6 +4418,9 @@ body.sur-la-lune .lune-visite .lune-visite-panneau.bf { display: grid !important
 .bf-jeu .jeux-retour:has(.jeux-suivant) { display: flex; align-items: center; gap: 8px; text-align: left; }
 .bf-jeu .jeux-retour:has(.jeux-suivant) p { flex: 1; min-width: 0; font-size: 13px; }
 .bf-jeu .jeux-retour .jeux-suivant { flex: none; min-height: 38px; padding: 0 14px; font-size: 14px; }
+/* Surface à cinq : message, silhouettes, puis le bouton en dessous, sur toute la largeur */
+.bf-jeu .jeux-retour:has(.jeux-surface-echelle) { display: grid; text-align: center; }
+.bf-jeu .jeux-retour:has(.jeux-surface-echelle) .jeux-suivant { width: 100%; min-height: 44px; }
 @media (max-width: 640px) {
   .bf-jeu.jeux-compact { gap: 8px; padding-top: 12px; }
   .bf-jeu.jeux-compact .jeux-reduire { display: grid; }
@@ -4424,7 +4598,10 @@ body.panorama-camera #panorama { background: #000; }
   font: 500 12px var(--police);
   text-align: left;
 }
-.pano-lieu span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pano-lieu span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Le lieu se coupe plutôt que de passer sous les boutons (« Ta position · 2 412 m · ±10 m ») */
+.pano-titre > * { min-width: 0; }
+#panorama .pano-lieu { overflow: hidden; }
 #panorama .pano-lieu svg { width: 15px; height: 15px; }
 #panorama .pano-lieu:disabled { cursor: default; }
 #panorama .pano-lieu:disabled svg { display: none; }
@@ -4940,6 +5117,28 @@ body.jeu-en-cours #barre-haut { display: none; }
 
 /* ===== Soleil et Lune plus compact sur téléphone (demande du propriétaire du 25 novembre 2026) ===== */
 /* Soleil, Lune et Visiter la Lune en tuiles, comme Météo */
+/* Carte et Traces en tuiles, comme Préparer, Météo et Soleil et Lune (1er décembre 2026) : une rubrique ouverte dessous */
+:is(#menu-vue-carte, #menu-vue-traces) { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; align-items: start; }
+#menu-vue-traces { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+#menu-vue #menu-vue-traces > .traces-creer, #menu-tiroir #menu-vue-traces > .traces-creer { grid-column: 3; }
+:is(#menu-vue-carte, #menu-vue-traces) > :not(.menu-module) { grid-column: 1 / -1; }
+:is(#menu-vue-carte, #menu-vue-traces) > .menu-vue-entete { display: none; }
+:is(#menu-vue-carte, #menu-vue-traces) .menu-module { display: contents; }
+:is(.outil-rapide-panneau, #menu-tiroir) :is(#menu-vue-carte, #menu-vue-traces) :is(.menu-module > .menu-ligne, .traces-creer) {
+  grid-row: 1;
+  flex-direction: column; justify-content: center; gap: 6px;
+  min-height: 74px; margin: 0; padding: 10px 4px 8px;
+  border: 1px solid color-mix(in srgb, var(--bord) 82%, var(--accent) 18%);
+  border-radius: 14px; background: var(--surface-2); box-shadow: none;
+  font-size: 12px; line-height: 1.2; text-align: center;
+  transition: border-color 0.18s ease, background 0.18s ease, transform 0.12s ease;
+}
+:is(.outil-rapide-panneau, #menu-tiroir) :is(#menu-vue-carte, #menu-vue-traces) :is(.menu-module > .menu-ligne, .traces-creer)::after { content: none; }
+:is(.outil-rapide-panneau, #menu-tiroir) :is(#menu-vue-carte, #menu-vue-traces) :is(.menu-module > .menu-ligne, .traces-creer) > svg { width: 28px; height: 28px; padding: 5px; }
+:is(.outil-rapide-panneau, #menu-tiroir) :is(#menu-vue-carte, #menu-vue-traces) .menu-module > .menu-ligne.actif { border-color: var(--accent); background: var(--accent-doux); color: var(--accent); box-shadow: none; }
+:is(.outil-rapide-panneau, #menu-tiroir) :is(#menu-vue-carte, #menu-vue-traces) :is(.menu-module > .menu-ligne, .traces-creer):active { transform: scale(0.96); }
+:is(#menu-vue-carte, #menu-vue-traces) .menu-contenu { grid-column: 1 / -1; padding: 4px 0 2px; animation: vue-entree 0.24s var(--glisse); }
+@media (prefers-reduced-motion: reduce) { :is(#menu-vue-carte, #menu-vue-traces) .menu-contenu { animation: none; } }
 #menu-vue-ciel { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; align-items: start; }
 #menu-vue-ciel > :not(.menu-module, .ciel-visiter) { grid-column: 1 / -1; }
 #menu-vue-ciel > .menu-vue-entete { display: none; }
@@ -5158,6 +5357,8 @@ body.panorama-ciel #outil-rapide-panneau-ciel.frise-seule .menu-vue > :not(.ciel
 .params-accueil strong { font-size: 18px; letter-spacing: .02em; }
 .params-accueil small { color: var(--texte-2); font-size: 12.5px; line-height: 1.4; }
 .params-accueil .params-accueil-version { font-size: 11px; opacity: .8; }
+/* Thème clair : pâlie, la version passait sous le contraste minimal (3,5 pour 4,5) */
+:root[data-theme='clair'] .params-accueil .params-accueil-version { opacity: 1; }
 #menu-tiroir .params-groupe {
   margin: 0 0 12px; padding: 14px; border: 1px solid var(--bord); border-radius: 16px; background: var(--surface-2);
 }
@@ -5566,3 +5767,25 @@ body.panorama-ciel .outil-rapide-titre .outil-rapide-vignette { width: 24px; hei
 /* Position déjà autorisée : « Là où je suis » devient le choix principal, en premier */
 .demande-lieu.position-ici .demande-lieu-position { order: -1; border-color: var(--accent) !important; background: var(--accent) !important; color: var(--accent-texte) !important; }
 .demande-lieu.position-ici .demande-lieu-carte { border-color: var(--bord) !important; background: var(--surface-2) !important; color: var(--texte) !important; }
+
+/* Accessibilité (lot B.4) : au doigt, les petits boutons gardent leur dessin mais leur zone d'appui
+   approche 44 px ; les boutons côte à côte ne s'agrandissent qu'en hauteur, pour ne pas se chevaucher */
+@media (pointer: coarse) {
+  :is(.outil-rapide-fermer, .outil-rapide-reduire, .bf-retour, .bf-reduire, .bf-fermer, .rech-loupe, .rech-effacer,
+    .params-retour, .params-bienvenue, .pastille, #bascule-mode button, .couche-pastille-retirer) { position: relative; }
+  :is(.outil-rapide-fermer, .outil-rapide-reduire, .bf-retour, .bf-reduire, .bf-fermer, .rech-loupe, .rech-effacer,
+    .params-retour)::after { content: ''; position: absolute; inset: -4px; }
+  :is(.pastille)::after { content: ''; position: absolute; inset: -6px; }
+  :is(#bascule-mode button, .couche-pastille-retirer)::after { content: ''; position: absolute; inset: -4px 0; }
+  .params-bienvenue::after { content: ''; position: absolute; inset: -14px -4px; }
+  :is(.fiche-fermer, .ombres-maintenant, .ciel-lieu-bouton) { position: relative; }
+  .fiche-fermer::after { content: ''; position: absolute; inset: -8px; }
+  :is(.ombres-maintenant, .ciel-lieu-bouton)::after { content: ''; position: absolute; inset: -7px 0; }
+}
+
+/* Planète touchée dans le ciel de l'espace (lune-bulle.js) : dessinée en grand en tête de sa fiche */
+.lune-bulle-planete { align-self: center; }
+.lune-bulle-planete[hidden] { display: none; }
+.lune-bulle-planete canvas { display: block; }
+/* Saturne : ses anneaux débordent du cadre de l'image, pas de la bulle */
+.lune-bulle-planete { margin: -10px 0; }

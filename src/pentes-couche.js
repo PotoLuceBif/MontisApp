@@ -68,7 +68,7 @@ function ajouterProtocole() {
   protocoleAjoute = true;
   addProtocol(PROTOCOLE, async ({ url }, controleur) => {
     // Pentes exposées : les zones du bulletin entre le genre et z/x/y
-    const [, genre, zones, z, x, y] = url.match(/^[\w-]+:\/\/(\w+)\/(?:([\dx_-]+)\/)?(\d+)\/(\d+)\/(\d+)/);
+    const [, genre, zones, z, x, y] = url.match(/^[\w-]+:\/\/(\w+)\/(?:([\dxl_-]+)\/)?(\d+)\/(\d+)\/(\d+)/);
     const pixels = await calculer({ z: Number(z), x: Number(x), y: Number(y), genre, zones: zonesDepuisTexte(zones) }, controleur.signal);
     return { data: await createImageBitmap(new ImageData(pixels, 256, 256)) };
   });

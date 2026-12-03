@@ -9,13 +9,14 @@ import { surPreferences } from './preferences.js';
 import { lire, ecrire } from './reglages.js';
 import { formatAltitude, formatDistance } from './unites.js';
 import { messageErreur } from './requete.js';
-import { capBoussole, lisserAngle } from './guidage-calcul.js';
+import { auRetourDuReseau } from './hors-ligne.js';
+import { capBoussole } from './guidage-calcul.js';
 import { altitudeRelief } from './relief-donnees.js';
 import { chargerSommets, chargerRelief, DISTANCE_MAX } from './panorama-donnees.js';
 import {
   passageAstre,
   angleApparent, champHorizontal, choisirDepart, choisirEtiquettes, cretesCap, leverCoucherReels, profilHorizon, trajetAstre, directionCamera, ecartCap, estVisible,
-  importanceSommet, pointA, pointCardinal, projeter, relierCretes,
+  importanceSommet, pointA, pointCardinal, projeter, relierCretes, declinaisonMagnetique, roulisCamera, lisserCap, directionVers,
 } from './panorama-calcul.js';
 
 const HAUTEUR_YEUX = 2; // m au-dessus du relief
@@ -105,13 +106,35 @@ async function positionAutorisee() {
     return false;
   }
 }
-const lirePosition = () => new Promise((resolu) => {
+// Position fraîche et précise pour regarder d'ici (2 décembre 2026, retour du terrain : « comme si je n'étais pas à
+// la bonne position ») : jamais celle en cache, la meilleure mesure du GPS en 10 s au plus, arrêtée dès ±15 m.
+// Une erreur de 500 m (l'ancien seuil) décale de plus de 10° un sommet à 2 km. `suivre(precision)` : à chaque mesure.
+// → { lng, lat, precision, gps: true }, null sans position, ou { trop: precision } si elle reste trop imprécise
+export const PRECISION_HORIZON = 150; // m
+const lirePosition = (suivre = () => {}) => new Promise((resolu) => {
   if (!navigator.geolocation) return resolu(null);
-  navigator.geolocation.getCurrentPosition(
-    ({ coords }) => resolu(coords.accuracy <= 500 ? { lng: coords.longitude, lat: coords.latitude } : null),
-    () => resolu(null),
-    { enableHighAccuracy: true, maximumAge: 120000, timeout: 8000 },
+  let meilleure = null;
+  let fini = false;
+  const finir = () => {
+    if (fini) return;
+    fini = true;
+    navigator.geolocation.clearWatch(suivi);
+    clearTimeout(delai);
+    if (!meilleure) return resolu(null);
+    resolu(meilleure.precision <= PRECISION_HORIZON ? meilleure : { trop: meilleure.precision });
+  };
+  const suivi = navigator.geolocation.watchPosition(
+    ({ coords }) => {
+      if (!meilleure || coords.accuracy < meilleure.precision) {
+        meilleure = { lng: coords.longitude, lat: coords.latitude, precision: coords.accuracy, gps: true };
+        suivre(coords.accuracy);
+      }
+      if (coords.accuracy <= 15) finir();
+    },
+    () => { if (!meilleure) finir(); },
+    { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 },
   );
+  const delai = setTimeout(finir, 10000);
 });
 
 // Petite fenêtre « Où veux-tu regarder ? » : choisir sur la carte, ou sa position. `ici` : la position est déjà
@@ -149,10 +172,14 @@ export function demanderLieu(map, relancer, { ici = false } = {}) {
     bouton.disabled = true;
     poser(message, 'lieu.recherche-position');
     message.hidden = false;
-    const lieu = await lirePosition();
+    const lieu = await lirePosition((precision) => poser(message, 'lieu.precision', { n: Math.round(precision) }));
     bouton.disabled = false;
     if (!lieu) {
       poser(message, 'lieu.position-indisponible');
+      return;
+    }
+    if (lieu.trop) {
+      poser(message, 'lieu.trop-imprecise', { n: Math.round(lieu.trop) });
       return;
     }
     fermer();
@@ -273,9 +300,14 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
   poserAttribut($('.pano-fiche-fermer'), 'aria-label', 'panorama.fermer-fiche');
 
   // ---------- État ----------
-  let observateur = null; // { lng, lat, sol, altitude, source: 'point' | 'gps' | 'centre' }
+  // { lng, lat, sol, altitude, camera, source: 'point' | 'gps' | 'centre' }. `altitude` (yeux, pour tous les calculs)
+  // ne bouge plus une fois posée ; `camera` (yeux de la vue 3D) suit le relief affiché. Avant, la 3D relevait
+  // `altitude` pendant que les crêtes se calculaient, cap par cap : la ligne faisait des marches entre les caps
+  // calculés avant et après
+  let observateur = null;
   let depart = null; // choisirDepart, avec les lieux possibles
   let chargement = null; // AbortController du chargement en cours (un changement de lieu l'interrompt)
+  let echec = null; // lieu dont le chargement a échoué (relancé au retour du réseau)
   let sommets = []; // visibles, avec cap, distance, angle (avec et sans courbure)
   let cretes = []; // lignes de crête visibles : [{ points: [{ cap, d, h }], horizon, trace }]
   let relief = null;
@@ -289,7 +321,11 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
   let capteur = null; // { cap, inclinaison }
   let decalageIOS = null;
   let derniereMesure = 0;
-  let recalage = { cap: 0, inclinaison: 0 };
+  let conseilCalibrage = -Infinity;
+  // Recalage au doigt : gardé d'une ouverture à l'autre (l'écart d'une boussole tient au téléphone, 2 décembre 2026)
+  let recalage = { cap: Number(lire('panorama-recalage', 0)) || 0, inclinaison: 0 };
+  // Nord magnétique → vrai nord, au lieu regardé (posé au chargement du lieu)
+  let declinaison = declinaisonMagnetique(avant.camera.center.lat, avant.camera.center.lng);
   let libre = { cap: avant.camera.bearing, inclinaison: 0 };
   let message = { cle: null, variables: null };
   const elements = new Map(); // id → étiquette
@@ -311,9 +347,40 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
   const majLieu = () => {
     const texte = lieuTexte.querySelector('span');
     lieuTexte.disabled = !depart?.autre;
+    // Relief du lieu pas encore lu (ou échoué) : le lieu est choisi, seule son altitude manque
+    if (!observateur && echec) return poser(texte, CLES_LIEU[echec], { altitude: '—' });
     if (!observateur) return poser(texte, 'panorama.position');
+    const lieu = depart?.lieux?.[observateur.source];
+    if (lieu?.gps) {
+      poser(texte, 'panorama.ta-position-precision', { altitude: formatAltitude(observateur.sol), precision: Math.round(lieu.precision) });
+      return;
+    }
     poser(texte, CLES_LIEU[observateur.source], { altitude: formatAltitude(observateur.sol) });
   };
+
+  // Regarder depuis sa position : elle reste suivie tant qu'Horizon est ouvert. Une mesure nettement meilleure, ou un
+  // déplacement de plus de 20 m, recharge la vue depuis le bon endroit (au plus toutes les 15 s)
+  let suiviPosition = null;
+  let dernierRecharge = 0;
+  function surPosition({ coords }) {
+    const actuel = depart?.lieux?.point;
+    if (!observateur || !actuel?.gps || observateur.source !== 'point' || coords.accuracy > 60) return;
+    const nouveau = { lng: coords.longitude, lat: coords.latitude, precision: coords.accuracy, gps: true };
+    const ecart = directionVers(actuel, nouveau).distance;
+    const mieux = coords.accuracy < actuel.precision * 0.6 && ecart > 8;
+    if (!mieux && ecart <= Math.max(20, coords.accuracy)) return;
+    if (performance.now() - dernierRecharge < 15000) return;
+    dernierRecharge = performance.now();
+    depart.lieux.point = nouveau;
+    charger('point');
+  }
+  if (point?.gps && navigator.geolocation) {
+    suiviPosition = navigator.geolocation.watchPosition(surPosition, () => {}, { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 });
+  }
+  // Ouvert pendant une coupure : relief et sommets se chargent dès le retour du réseau
+  const arretReseau = auRetourDuReseau(() => {
+    if (ouvert && depart && echec) charger(echec);
+  });
   const arretLangue = surPreferences(() => {
     majLieu();
     majRegle();
@@ -322,7 +389,7 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
   }, ['langue', 'unites', '*']);
 
   // Hauteur d'où l'on regarde : les yeux, un peu plus haut en 3D (SURELEVATION_3D)
-  const yeuxVue = () => observateur.altitude + (mode === '3d' ? SURELEVATION_3D : 0);
+  const yeuxVue = () => (mode === '3d' ? observateur.camera + SURELEVATION_3D : observateur.altitude);
 
   // ---------- Regard ----------
   function regard() {
@@ -347,14 +414,30 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
       cap = d.cap + decalageIOS;
     } else if (e.absolute || e.type === 'deviceorientationabsolute') cap = d.cap;
     else return; // alpha relatif sans cap : inutilisable
+    // iPhone : la boussole dit sa précision ; imprécise (aimant, métal, pas calibrée), on propose le geste en 8
+    const precision = e.webkitCompassAccuracy;
+    if (Number.isFinite(precision) && (precision < 0 || precision > 25) && performance.now() - conseilCalibrage > 30000) {
+      conseilCalibrage = performance.now();
+      afficherEtat('panorama.boussole-imprecise', null, 5000);
+    }
+    // La boussole donne le nord magnétique : vers le vrai nord, celui de la carte et des sommets
+    cap += declinaison;
+    // Lissage selon le temps écoulé (le rythme des mesures varie d'un téléphone à l'autre) : le tremblement de la
+    // main est amorti, un vrai mouvement suivi vite
+    const maintenant = performance.now();
+    const dt = capteur ? maintenant - derniereMesure : 0;
+    const k = 1 - Math.exp(-Math.min(dt, 500) / 140);
+    const angleEcran = screen.orientation?.angle ?? window.orientation ?? 0;
+    const roulis = roulisCamera(e, angleEcran);
     capteur = {
-      cap: lisserAngle(capteur?.cap ?? null, cap, 0.25),
-      inclinaison: capteur ? capteur.inclinaison + (d.inclinaison - capteur.inclinaison) * 0.25 : d.inclinaison,
+      cap: lisserCap(capteur?.cap ?? null, cap, dt),
+      inclinaison: capteur ? capteur.inclinaison + (d.inclinaison - capteur.inclinaison) * k : d.inclinaison,
+      roulis: capteur ? capteur.roulis + ecartCap(roulis, capteur.roulis) * k : roulis,
     };
     if (!derniereMesure && !suivreBoussole) basculerBoussole(true);
     // La caméra n'a de sens qu'avec la boussole : sans elle (ordinateur), seul le regard au doigt reste
     modes.hidden = Boolean(ciel);
-    derniereMesure = performance.now();
+    derniereMesure = maintenant;
   }
   const evenementOrientation = 'ondeviceorientationabsolute' in window ? 'deviceorientationabsolute' : 'deviceorientation';
 
@@ -370,6 +453,7 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
   }
 
   function majRecalage() {
+    ecrire('panorama-recalage', Math.round(recalage.cap * 10) / 10);
     const visible = suivreBoussole && (Math.abs(recalage.cap) >= 0.5 || Math.abs(recalage.inclinaison) >= 0.5);
     boutonRecalage.hidden = !visible;
     if (visible) {
@@ -525,7 +609,9 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
       let ouvert = false;
       for (const p of ligne.points) {
         const q = Math.abs(ecartCap(p.cap, vue.cap)) <= demi
-          ? projeter(p.cap, angleApparent(p.h - yeuxVue(), p.d, { courbure }), vue)
+          // Depuis les vrais yeux, ceux du calcul : en 3D, la caméra est 20 m plus haut (SURELEVATION_3D) et une crête
+          // proche, vue de là, tombait loin sous l'horizon (la ligne plongeait jusqu'au premier plan)
+          ? projeter(p.cap, angleApparent(p.h - observateur.altitude, p.d, { courbure }), vue)
           : null;
         if (!q) {
           ouvert = false;
@@ -553,15 +639,20 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
       if (++imagesDessinees % 5 === 0) {
         const sol = map.queryTerrainElevation([observateur.lng, observateur.lat]);
         const yeux = Math.max(observateur.sol, Number.isFinite(sol) ? sol : -Infinity) + HAUTEUR_YEUX;
-        const ecart = yeux - observateur.altitude;
+        const ecart = yeux - observateur.camera;
         if (Math.abs(ecart) > 0.2) {
-          observateur.altitude += Math.abs(ecart) < 1 ? ecart : ecart * 0.3;
+          observateur.camera += Math.abs(ecart) < 1 ? ecart : ecart * 0.3;
           derniereCamera = '';
         }
       }
       placerCamera(r);
     }
     const vue = { cap: r.cap, inclinaison: r.inclinaison, champ: champActuel(), largeur, hauteur, centreY: hauteur / 2 + (marges.haut - marges.bas) / 2 };
+    // Mode Caméra : l'image penche avec le téléphone, noms et crêtes la suivent (en 3D, la vue reste droite)
+    const roulis = mode === 'camera' && suivreBoussole && capteur ? capteur.roulis : 0;
+    const tourner = Math.abs(roulis) > 0.3 ? `rotate(${roulis.toFixed(2)}deg)` : '';
+    traits.style.transform = tourner;
+    calqueEtiquettes.style.transform = tourner;
     const courbure = mode === 'camera'; // la 3D de MapLibre est plate
     traits.setAttribute('viewBox', `0 0 ${largeur} ${hauteur}`);
 
@@ -619,7 +710,13 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
         return;
       }
       try {
-        flux = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+        // Pleine HD au moins : sans taille demandée, Chrome donne du 640 × 480, agrandi et flou sur un grand écran
+        // (retour du propriétaire du 2 décembre 2026, Galaxy S26 Ultra)
+        flux = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } },
+          audio: false,
+        });
+        regleCamera(flux.getVideoTracks()[0]);
       } catch (err) {
         console.warn('Caméra indisponible :', err);
         afficherEtat(err?.name === 'NotAllowedError' ? 'panorama.camera-refusee' : 'panorama.camera-absente');
@@ -638,6 +735,16 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
     }
     mode = nouveau;
     racine.querySelectorAll('.pano-modes button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
+  }
+  // Mise au point et exposition continues quand le téléphone les propose (sinon certains restent sur une mise au
+  // point fixe, près de l'objectif : paysage flou)
+  function regleCamera(piste) {
+    const possible = piste?.getCapabilities?.() ?? {};
+    const avance = {};
+    if (possible.focusMode?.includes('continuous')) avance.focusMode = 'continuous';
+    if (possible.exposureMode?.includes('continuous')) avance.exposureMode = 'continuous';
+    if (possible.whiteBalanceMode?.includes('continuous')) avance.whiteBalanceMode = 'continuous';
+    if (Object.keys(avance).length) piste.applyConstraints({ advanced: [avance] }).catch(() => {});
   }
   function arreterFlux() {
     flux?.getTracks().forEach((piste) => piste.stop());
@@ -759,8 +866,11 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
 
   // Position d'un astre à l'instant t, d'après sa trajectoire (points toutes les 5 min)
   function astreA(trajet, t) {
+    if (!trajet.length) return null;
     const i = trajet.findIndex((p) => p.t >= t);
-    if (i <= 0) return trajet[Math.max(0, i)];
+    // Avant le début : le premier point ; après la fin : le dernier (il rendait le premier)
+    if (i === 0) return trajet[0];
+    if (i < 0) return trajet[trajet.length - 1];
     const a = trajet[i - 1];
     const b = trajet[i];
     const f = (t - a.t) / (b.t - a.t);
@@ -887,6 +997,7 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
     chargement = controle;
     const { signal } = controle;
     const lieu = depart.lieux[source];
+    echec = null;
     sommets = [];
     cretes = [];
     calqueCretes.replaceChildren();
@@ -904,11 +1015,15 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
     } catch (err) {
       if (signal.aborted) return;
       console.warn('Relief indisponible :', err);
-      afficherEtat(ciel ? 'panorama.erreur-relief' : 'panorama.erreur', { message: messageErreur(err) });
+      echec = source;
+      observateur = null;
+      majLieu();
+      afficherEtat('panorama.erreur-relief', { message: messageErreur(err) });
       return;
     }
     if (signal.aborted) return;
-    observateur = { lng: lieu.lng, lat: lieu.lat, sol: altitude, altitude: altitude + HAUTEUR_YEUX, source };
+    observateur = { lng: lieu.lng, lat: lieu.lat, sol: altitude, altitude: altitude + HAUTEUR_YEUX, camera: altitude + HAUTEUR_YEUX, source };
+    declinaison = declinaisonMagnetique(lieu.lat, lieu.lng);
     derniereCamera = '';
     majLieu();
     // Voile tant que le relief proche n'est pas chargé : avant, les bords des tuiles se voient comme des murs gris
@@ -924,6 +1039,14 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
       ]);
       if (signal.aborted) return;
       relief = lecteurRelief;
+      // Les yeux au-dessus du relief même qu'on va lire autour (plus lissé que celui du point, au zoom 13) : au fond
+      // d'une vallée, ce relief lissé passait au-dessus des yeux à quelques dizaines de mètres, faux mur qui cachait
+      // l'horizon dans certains caps et pas dans les voisins
+      const solLu = relief(observateur.lng, observateur.lat, 0);
+      if (Number.isFinite(solLu) && solLu > observateur.sol) {
+        observateur.altitude = solLu + HAUTEUR_YEUX;
+        observateur.camera = Math.max(observateur.camera, observateur.altitude);
+      }
       await calculerSommets(donnees.sommets, signal);
       if (signal.aborted) return;
       const finCretes = calculerCretes(signal);
@@ -942,6 +1065,7 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
     } catch (err) {
       if (err?.name === 'AbortError' || signal.aborted) return;
       console.warn(ciel ? 'Relief indisponible :' : 'Sommets indisponibles :', err);
+      echec = source;
       afficherEtat(ciel ? 'panorama.erreur-relief' : 'panorama.erreur', { message: messageErreur(err) });
     }
   }
@@ -1050,9 +1174,11 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
     cancelAnimationFrame(image);
     cancelAnimationFrame(attenteStyle);
     arretLangue?.();
+    arretReseau();
     desabonnerCiel?.();
     window.removeEventListener(evenementOrientation, surOrientation);
     window.removeEventListener('keydown', surTouche);
+    if (suiviPosition !== null) navigator.geolocation.clearWatch(suiviPosition);
     arreterFlux();
     map.off('styledata', surStyle);
     textesCaches.forEach((id) => map.getLayer(id) && map.setLayoutProperty(id, 'visibility', 'visible'));

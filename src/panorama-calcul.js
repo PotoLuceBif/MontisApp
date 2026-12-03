@@ -41,16 +41,39 @@ export function angleApparent(denivele, distance, { courbure = true, refraction 
   return Math.atan2(denivele - chute, distance) / RAD;
 }
 
-// Pas d'échantillonnage du relief le long d'un rayon : fin près de soi, plus large au loin
-export const pasRayon = (distance) => Math.max(25, distance / 120);
+// Pas d'échantillonnage du relief le long d'un rayon : fin près de soi, plus large au loin, mais jamais plus large
+// qu'un pixel du relief lu à cette distance (`altitudeA.pixel(d)`, en m) : au-delà, le haut d'une crête lointaine
+// était tantôt attrapé, tantôt sauté d'un cap au voisin, et la ligne d'horizon faisait des marches
+export const pasRayon = (distance, pixel = Infinity) => Math.max(25, Math.min(distance / 120, pixel));
+const pasDe = (altitudeA) => (d) => pasRayon(d, altitudeA.pixel?.(d) ?? Infinity);
+
+// Relief lu à plusieurs précisions selon la distance (zones de rayons croissants). Près de la limite d'une zone,
+// on passe en fondu à la suivante, sur les derniers `FONDU_ZONES` de son rayon : un passage brusque (relief fin,
+// puis lissé) faisait sauter la hauteur d'une crête à cheval sur la limite. → [{ zone (indice), poids }]
+export const FONDU_ZONES = 0.2;
+export function poidsZones(distance, rayons) {
+  const i = rayons.findIndex((r) => distance <= r);
+  if (i < 0) return [{ zone: rayons.length - 1, poids: 1 }];
+  const debutFondu = rayons[i] * (1 - FONDU_ZONES);
+  if (i === rayons.length - 1 || distance <= debutFondu) return [{ zone: i, poids: 1 }];
+  const f = (distance - debutFondu) / (rayons[i] - debutFondu);
+  return [{ zone: i, poids: 1 - f }, { zone: i + 1, poids: f }];
+}
+
+// Imprécision des tuiles de relief (m). Le relief qui cache est abaissé d'autant : près de soi, quelques mètres
+// d'erreur font un angle énorme (3 m à 50 m : 3,4°). Au Brévent, une bosse de 3 m à 50 m, qui n'existe que dans
+// les tuiles, cachait toute la chaîne du Mont-Blanc dans certains caps : la ligne plongeait jusqu'au premier plan.
+// Au loin, l'effet est négligeable (0,04° à 15 km).
+export const IMPRECISION_RELIEF = 10;
 
 // Le plus grand angle du relief entre l'observateur et `distance` (exclue), dans un cap donné.
 // `altitudeA(lng, lat, distance)` lit le relief ; `depuis.altitude` : hauteur des yeux.
 export function angleMaxRelief(depuis, cap, distance, altitudeA, options) {
   let max = -90;
-  for (let d = pasRayon(0); d < distance; d += pasRayon(d)) {
+  const pas = pasDe(altitudeA);
+  for (let d = pas(0); d < distance; d += pas(d)) {
     const p = pointA(depuis, cap, d);
-    const a = angleApparent(altitudeA(p.lng, p.lat, d) - depuis.altitude, d, options);
+    const a = angleApparent(altitudeA(p.lng, p.lat, d) - IMPRECISION_RELIEF - depuis.altitude, d, options);
     if (a > max) max = a;
   }
   return max;
@@ -77,10 +100,11 @@ export function cretesCap(depuis, cap, altitudeA, { distanceMax = 100000, ...opt
   let max = -90;
   let crete = null;
   let creux = Infinity;
-  for (let d = pasRayon(0); d < distanceMax; d += pasRayon(d)) {
+  const pas = pasDe(altitudeA);
+  for (let d = pas(0); d < distanceMax; d += pas(d)) {
     const p = pointA(depuis, cap, d);
     const h = altitudeA(p.lng, p.lat, d);
-    const a = angleApparent(h - depuis.altitude, d, options);
+    const a = angleApparent(h - IMPRECISION_RELIEF - depuis.altitude, d, options);
     if (a >= max) {
       if (crete && creux < Infinity && crete.a - creux >= PROFONDEUR_CRETE && d - crete.d >= Math.max(150, crete.d * 0.03)) {
         cretes.push({ d: crete.d, h: crete.h });
@@ -308,4 +332,51 @@ export function leverCoucherReels(trajet, horizonDe) {
     if (marge[i - 1] > 0 && marge[i] <= 0) coucher = croisement(i);
   }
   return { lever, coucher };
+}
+
+// ---------- Boussole (2 décembre 2026, retour du propriétaire : « tout le temps décalé un peu sur la droite ») ----------
+// La boussole du téléphone (Android comme iPhone) donne le nord magnétique ; carte et sommets sont au vrai nord.
+// En France, le nord magnétique est de 1 à 3,5° à l'est du vrai nord (environ 3° dans les Alpes) : sans correction,
+// l'appli croyait regarder ces degrés trop à gauche, et dessinait noms et crêtes trop à droite.
+// Pas de modèle magnétique mondial embarqué (WMM, des centaines de coefficients) : une approximation de l'Europe de
+// l'Ouest et centrale, d'après les valeurs du WMM 2025 (Brest −0,8°, Paris +1,7°, Chamonix +3,1°, Rome +4,3°),
+// à environ 1° près, qui augmente d'environ 0,12° par an. Hors de cette zone : pas de correction (le recalage au doigt
+// reste là). Degrés, positif vers l'est.
+export function declinaisonMagnetique(lat, lng, date = new Date()) {
+  if (lat < 35 || lat > 62 || lng < -11 || lng > 26) return 0;
+  const annees = (date.getTime() - Date.UTC(2025, 0, 1)) / (365.25 * 86400000);
+  return 0.86 + 0.32 * lng + 0.12 * Math.max(-5, Math.min(10, annees));
+}
+
+// Roulis du téléphone autour de l'axe de la caméra (degrés, positif : écran tourné dans le sens inverse des
+// aiguilles d'une montre) : l'image de la caméra penche d'autant, les noms et les crêtes doivent la suivre.
+// `angleEcran` : rotation de l'affichage (screen.orientation.angle : 0 en portrait, 90 en paysage).
+export function roulisCamera({ alpha, beta, gamma }, angleEcran = 0) {
+  if (![alpha, beta, gamma].every(Number.isFinite)) return 0;
+  const [cA, sA] = [Math.cos(alpha * RAD), Math.sin(alpha * RAD)];
+  const [cB, sB] = [Math.cos(beta * RAD), Math.sin(beta * RAD)];
+  const [cG, sG] = [Math.cos(gamma * RAD), Math.sin(gamma * RAD)];
+  // Axes de l'appareil dans le repère est, nord, haut (matrice de rotation du W3C)
+  const x = [cA * cG - sA * sB * sG, sA * cG + cA * sB * sG, -cB * sG];
+  const arriere = [-(cA * sG + sA * sB * cG), -(sA * sG - cA * sB * cG), -cB * cG];
+  // Droite et haut de la vue, d'après l'axe de la caméra et la verticale
+  const droite = [arriere[1], -arriere[0], 0];
+  const n = Math.hypot(droite[0], droite[1]);
+  if (n < 0.2) return 0; // caméra presque verticale : pas d'horizon à suivre
+  droite[0] /= n;
+  droite[1] /= n;
+  const haut = [droite[1] * arriere[2], -droite[0] * arriere[2], droite[0] * arriere[1] - droite[1] * arriere[0]];
+  const roulis = Math.atan2(x[0] * haut[0] + x[1] * haut[1] + x[2] * haut[2], x[0] * droite[0] + x[1] * droite[1]) / RAD;
+  return ((((roulis - angleEcran) % 360) + 540) % 360) - 180;
+}
+
+// Lissage d'un angle selon le temps écoulé (`dt` en ms) : `constante` ms pour faire environ 63 % du chemin. Petites
+// variations (tremblement de la main) très amorties, grands mouvements suivis vite.
+export function lisserCap(precedent, nouveau, dt, { constante = 160, rapide = 40, seuil = 6 } = {}) {
+  if (!Number.isFinite(nouveau)) return precedent;
+  if (precedent === null || !Number.isFinite(precedent)) return ((nouveau % 360) + 360) % 360;
+  const ecart = ((nouveau - precedent + 540) % 360) - 180;
+  const tau = Math.abs(ecart) > seuil ? rapide : constante;
+  const k = 1 - Math.exp(-Math.max(0, Math.min(dt, 500)) / tau);
+  return ((((precedent + ecart * k) % 360) + 360) % 360);
 }

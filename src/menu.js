@@ -19,6 +19,7 @@ import { deposer } from './demandes.js';
 import { getMoonIllumination, getTimes } from 'suncalc';
 import { fixerPleinJour, pleinJour } from './heure-espace.js';
 import { suivreGlisse } from './geste-feuille.js';
+import { svgLune } from './lune-dessin.js';
 
 const ICONES_MENU = {
   activites: '<path d="m3 20 7-13 4 7 3-4 4 10H3Z"/><path d="m8 20 4-7 4 7"/>',
@@ -330,6 +331,8 @@ export function initMenu(map) {
     {
       // Toujours disponible : s'ouvre par-dessus l'activité sans l'arrêter
       id: 'traces',
+      // En tuiles, une rubrique ouverte à la fois, comme Préparer (1er décembre 2026)
+      uneSection: true,
       titre: 'menu.traces',
       icone: 'sorties',
       aide: 'menu.aide-traces',
@@ -384,6 +387,13 @@ export function initMenu(map) {
     {
       id: 'carte',
       onglet: true,
+      // Rubriques en tuiles en tête du panneau, une seule ouverte dessous (demande du propriétaire du 1er décembre
+      // 2026 : l'accordéon de l'ancien menu) ; replier une rubrique n'éteint rien sur la carte
+      uneSection: true,
+      surOuverture: () => {
+        const etats = etatsParCategorie.get('carte');
+        if (etats && !etats.some((e) => e.actif)) demarrer(etats[0]);
+      },
       titre: 'menu.carte',
       icone: 'carte',
       aide: 'menu.aide-carte',
@@ -849,7 +859,9 @@ export function initMenu(map) {
   // (qui garde sa croix et se réduit). Explorer n'a que des cartes : Horizon reste dans la colonne.
   const vignette = (fichier) => `<img src="/icons/activites/${fichier}.svg" alt="" width="40" height="40" />`;
   const icone = (nom) => `<span class="bande-icone">${creerIconeMenu(nom)}</span>`;
-  function creerBande(id, onglet, cartes) {
+  // `titre` : une clé de texte à la place du nom de l'onglet ; `secondaire` : la bande ne s'ouvre pas par son onglet
+  // (« Dans l'espace », ouverte par la carte Espace de Plus)
+  function creerBande(id, onglet, cartes, { titre = null, secondaire = false } = {}) {
     const element = document.createElement('section');
     element.className = 'bande-onglet';
     element.id = `bande-${id}`;
@@ -865,7 +877,7 @@ export function initMenu(map) {
     const tete = document.createElement('div');
     tete.className = 'bande-tete';
     const nom = document.createElement('strong');
-    const majNom = () => { nom.textContent = onglet.querySelector('span')?.textContent ?? ''; };
+    const majNom = () => { nom.textContent = titre ? t(titre) : onglet.querySelector('span')?.textContent ?? ''; };
     majNom();
     surLangue(majNom);
     tete.append(nom, fermer);
@@ -901,8 +913,9 @@ export function initMenu(map) {
         carte.classList.toggle('allumee', Boolean(allume));
       }
     };
-    bandes.set(id, { element, onglet, maj: () => { maj(); requestAnimationFrame(majSuite); } });
+    bandes.set(id, { element, onglet, secondaire, maj: () => { maj(); requestAnimationFrame(majSuite); } });
   }
+  let dessinerAstres = () => {};
   let globeEclaire = lire('globe-plein-jour', false);
   const etatModule = (categorie, id) => etatsParCategorie.get(categorie)?.find((e) => e.def.id === id);
   const ouvrirModule = (categorie, module) => () =>
@@ -952,6 +965,18 @@ export function initMenu(map) {
     },
   };
   creerBande('traces', ongletTraces, [trace('sorties'), trace('parcours'), creerParcours]);
+  // La même action en troisième tuile du panneau Traces, à côté de Sorties et Parcours (demande du propriétaire
+  // du 1er décembre 2026)
+  const vueTraces = document.getElementById('menu-vue-traces');
+  if (vueTraces) {
+    const tuile = document.createElement('button');
+    tuile.type = 'button';
+    tuile.className = 'menu-ligne traces-creer';
+    tuile.innerHTML = `${creerIconeMenu('creer-parcours')}<span></span>`;
+    poser(tuile.querySelector('span'), 'bande.creer');
+    tuile.addEventListener('click', creerParcours.action);
+    vueTraces.appendChild(tuile);
+  }
 
   // Explorer : détails du moment (phase de la Lune, coucher du soleil au centre de la carte)
   const heure = (date) => (Number.isNaN(date?.getTime?.()) ? '' : `${date.getHours()}h${String(date.getMinutes()).padStart(2, '0')}`);
@@ -973,18 +998,78 @@ export function initMenu(map) {
       },
     },
     {
+      // Espace (ex-Globe, 2 décembre 2026) : la Terre vue de l'espace et la bande « Dans l'espace »
       cle: 'globe', image: vignette('globe'), titre: 'explorer.globe', detail: () => ['explorer.globe-detail'],
       action: () => {
         document.body.classList.remove('eclairage-ferme');
         map.flyTo({ zoom: 1.6, pitch: 0, bearing: 0, duration: 2600, essential: true });
+        dessinerAstres();
+        montrerBande('espace');
       },
     },
     // Jeux : on choisit ensuite le jeu (Géographie aujourd'hui, d'autres viendront)
     {
       cle: 'jeux', image: vignette('jeux'), titre: 'menu.jeux', detail: () => ['bande.jeux'],
-      action: () => ouvrirRubrique('jeux'),
+      action: () => {
+        ouvrirRubrique('jeux');
+        // Un seul thème pour l'instant : Géographie s'ouvre tout de suite, sa ligne est cachée (1er décembre 2026)
+        const etat = etatModule('jeux', 'quiz-pays');
+        if (etat && !etat.actif) etat.ligne.click();
+      },
     },
   ]);
+
+  // « Dans l'espace » (Espace, lot 1, 2 décembre 2026) : soleil, Lune, planètes et galaxies voisines ; un appui y
+  // tourne la caméra et ouvre sa fiche (lune-bulle.js, événement montis:montrer-astre)
+  const GENRES_PLANETES = { mercure: 'rocheuse', venus: 'rocheuse', mars: 'rocheuse', jupiter: 'gazeuse', saturne: 'gazeuse', uranus: 'glace', neptune: 'glace' };
+  const GALAXIES_ESPACE = ['m31', 'm33', 'lmc', 'smc'];
+  const carteAstre = (cle, titre, detail, astre, image = '') => ({
+    cle,
+    image: `<span class="bande-astre" data-astre="${astre}">${image}</span>`,
+    titre,
+    detail,
+    action: () => window.dispatchEvent(new CustomEvent('montis:montrer-astre', { detail: { astre } })),
+  });
+  creerBande('espace', ongletExplorer, [
+    carteAstre('soleil', 'espace.soleil', () => ['espace.soleil-detail'], 'soleil', '<i class="bande-soleil"></i>'),
+    carteAstre('lune', 'espace.lune', () => ['espace.lune-detail', { n: Math.round(getMoonIllumination(new Date()).fraction * 100) }], 'lune', svgLune({ fraction: 1 })),
+    ...Object.entries(GENRES_PLANETES).map(([id, genre]) => carteAstre(id, `planete.${id}.nom`, () => [`espace.${genre}`], `planete:${id}`)),
+    ...GALAXIES_ESPACE.map((id) => carteAstre(id, `galaxie.${id}.nom`, () => ['espace.galaxie'], `galaxie:${id}`)),
+  ], { titre: 'espace.titre', secondaire: true });
+  // Photos des planètes et des galaxies, dessinées à la première ouverture (modules chargés à la demande)
+  let astresDessines = false;
+  const poserImage = (span, source) => {
+    const toile = document.createElement('canvas');
+    toile.width = source.width;
+    toile.height = source.height;
+    toile.getContext('2d').drawImage(source, 0, 0);
+    span.replaceChildren(toile);
+  };
+  dessinerAstres = () => {
+    if (astresDessines) return;
+    astresDessines = true;
+    const bande = document.getElementById('bande-espace');
+    import('./planetes-dessin.js')
+      .then(async (m) => {
+        await m.chargerTextures();
+        bande.querySelectorAll('[data-astre^="planete:"]').forEach((span) => {
+          const image = m.imagePlanete(span.dataset.astre.slice(8), 40);
+          if (image) poserImage(span, image);
+        });
+      })
+      .catch(() => { astresDessines = false; });
+    import('./galaxies-calcul.js').then(({ GALAXIES, imageGalaxie }) => {
+      bande.querySelectorAll('[data-astre^="galaxie:"]').forEach((span) => {
+        const modele = { ...GALAXIES.find((g) => g.id === span.dataset.astre.slice(8)), taille: 72 };
+        const toile = document.createElement('canvas');
+        toile.width = toile.height = modele.taille;
+        toile.getContext('2d').putImageData(new ImageData(imageGalaxie(modele), modele.taille, modele.taille), 0, 0);
+        poserImage(span, toile);
+      });
+    }).catch(() => {});
+  };
+  // Plus dans la vue d'espace : la bande se referme d'elle-même
+  map.on('zoomend', () => { if (bandeOuverte === 'espace' && map.getZoom() > 6) fermerExplorer(); });
 
   // Globe tout éclairé ou à l'heure réelle, avec sa nuit (demande du propriétaire du 25 novembre 2026) ;
   // un jeu remet le plein jour puis l'enlève en finissant : on rétablit alors le choix gardé
@@ -1068,7 +1153,8 @@ export function initMenu(map) {
     if (bandeOuverte) montrerBande(null);
   };
   // Un onglet : sa bande ; touché de nouveau, il referme ce qu'il a ouvert (bande ou panneau)
-  for (const [id, { onglet }] of bandes) {
+  for (const [id, { onglet, secondaire }] of bandes) {
+    if (secondaire) continue;
     onglet.addEventListener('click', () => {
       if (bandeOuverte === id) {
         montrerBande(null);
@@ -1085,4 +1171,10 @@ export function initMenu(map) {
   const ouvrirBienvenue = () => import('./bienvenue.js').then((m) => m.montrerBienvenue({ icone: creerIconeMenu }));
   window.addEventListener('montis:bienvenue', ouvrirBienvenue);
   if (!lire('bienvenue-vue', false)) setTimeout(ouvrirBienvenue, 1200);
+  // Une sortie libre coupée (page rechargée, appli fermée) : on propose de la reprendre ou de la terminer
+  try {
+    if (localStorage.getItem('montis.sortie-libre')) {
+      setTimeout(() => import('./sortie-libre.js').then((m) => m.sortieInterrompue() && m.demarrerSortieLibre(map, { type: 'rando' })).catch(() => {}), 2500);
+    }
+  } catch { /* stockage indisponible */ }
 }
