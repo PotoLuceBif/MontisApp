@@ -2299,5 +2299,8 @@
   "bienvenue.plus-3": "Espace|La Terre vue de l’espace, puis les planètes et les galaxies, chacune avec sa fiche.",
   "bienvenue.plus-4": "Jeux|Drapeaux, capitales, formes, surfaces, fleuves, « Où est-ce ? » sur le globe.",
   "lieu.texte-ici": "Regarde depuis là où tu es, ou place le repère sur la carte pour regarder d’ailleurs.",
-  "lieu.ma-position": "Là où je suis"
+  "lieu.ma-position": "Là où je suis",
+  "bf.calme": "Calme",
+  "traces.lecture-min": "en {m} min {s}",
+  "traces.lecture-s": "en {s} s"
 }

@@ -2299,5 +2299,8 @@
   "bienvenue.plus-3": "Space|Earth from space, then the planets and galaxies, each with its own card.",
   "bienvenue.plus-4": "Games|Flags, capitals, shapes, areas, rivers, “Where is it?” on the globe.",
   "lieu.texte-ici": "Look from where you are, or place the marker on the map to look from somewhere else.",
-  "lieu.ma-position": "Where I am"
+  "lieu.ma-position": "Where I am",
+  "bf.calme": "Calm",
+  "traces.lecture-min": "in {m} min {s}",
+  "traces.lecture-s": "in {s} s"
 }

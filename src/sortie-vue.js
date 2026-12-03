@@ -445,9 +445,12 @@ export function creerVueSortie(map, { ouvrirMenu, onModifiee }) {
     conteneur.style.gridTemplateColumns = `repeat(${DUREES_LECTURE.length}, minmax(0, 1fr))`;
     const reelle = analyse.temps ? (analyse.temps[analyse.n - 1] - analyse.temps[0]) / 1000 : null;
     conteneur.innerHTML = DUREES_LECTURE.map((duree, k) => {
-      // En temps réel, la vitesse de lecture se lit en « fois plus vite » ; sans heure, lent, normal, rapide
-      const libelle = reelle ? `×${nombre(arrondiRond(reelle / duree))}` : t(['traces.lent', 'traces.normal', 'traces.rapide'][k]);
-      return `<button type="button" data-duree="${k}" aria-pressed="${duree === dureeLecture}">${libelle}</button>`;
+      // Lent, normal, rapide : toute la sortie rejouée en 1 min 30, 40 s ou 15 s, quelle que soit sa longueur (le
+      // facteur « ×460 » ne parlait à personne, retour du propriétaire du 3 décembre 2026) ; le facteur reste en bulle
+      const nom = t(['traces.lent', 'traces.normal', 'traces.rapide'][k]);
+      const temps = duree >= 60 ? t('traces.lecture-min', { m: Math.floor(duree / 60), s: String(duree % 60).padStart(2, '0') }) : t('traces.lecture-s', { s: duree });
+      const facteur = reelle ? ` title="×${nombre(arrondiRond(reelle / duree))}"` : '';
+      return `<button type="button" data-duree="${k}" aria-pressed="${duree === dureeLecture}"${facteur}>${nom}<small>${temps}</small></button>`;
     }).join('');
     conteneur.querySelectorAll('[data-duree]').forEach((bouton) => bouton.addEventListener('click', () => {
       dureeLecture = DUREES_LECTURE[Number(bouton.dataset.duree)];

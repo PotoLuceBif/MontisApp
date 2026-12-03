@@ -2869,6 +2869,8 @@ body:has(#menu-tiroir.ouvert) .visite-retour { display: none; }
 }
 .traces-lire svg { width: 22px; height: 22px; fill: currentColor; stroke: currentColor; stroke-width: 2.4; stroke-linejoin: round; stroke-linecap: round; }
 .traces-vitesses { font-variant-numeric: tabular-nums; }
+.traces-vitesses button { display: grid; justify-items: center; gap: 1px; line-height: 1.15; }
+.traces-vitesses button small { font-size: 11px; font-weight: 500; opacity: 0.75; }
 .traces-suivre {
   min-height: 44px; padding: 0 12px; border: 1px solid var(--bord); border-radius: 9px; background: var(--surface-2);
   color: var(--texte-2); font: 650 12px var(--police); cursor: pointer;
