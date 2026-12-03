@@ -55,6 +55,16 @@ Parcours `nouveautes` de `scripts/parcours.mjs` (planètes et Espace, jeux Forme
 - Ménage : 16 clés de traduction et 4 classes CSS mortes retirées (anciens onglets du fond de carte, anciennes cartes d'Explorer, barre d'onglets masquable).
 - Écartés : textes d'une partie de jeu ou du résumé de fin d'une sortie (Paramètres pas atteignables pendant ces écrans), résultats de Photon (noms de lieux).
 
+## B.3 Clarté, première partie (3 décembre 2026, branche clarte-b3)
+
+Relecture « en débutant » de 22 écrans principaux (accueil, présentation, onglets, chaque activité, Météo, Carte, Traces vides, Jeux, Espace, Paramètres, fiche du point) et des textes (`fr.json`) : aucun vouvoiement ni « ... » ; 17 apostrophes droites harmonisées (’), une ponctuation collée.
+- Panneau d'activité : la section « Préparer » répétait le titre du panneau, devenue « Itinéraire » ; champ de recherche d'itinéraire coupé (« Itinéraire balisé : GR 20, TMB… ») ; « Mes parcours » vide dit ce qui viendra là.
+- Relief : « Pentes · Orientation » éteints disent ce que fait chacun.
+- États vides qui disent quoi faire : Traces (importer ou « Démarrer une sortie »), parcours (« Créer un parcours »), recherche dans la zone (déplacer, dézoomer, relancer), zones hors ligne (« Télécharger une zone »).
+- Présentation : « Globe » devenu Espace (planètes, galaxies), nouveaux jeux cités.
+- Écrans profonds relus (éditeur de parcours, guidage et son résumé, fiches d'un terrain et d'une balise, analyse du vent, plafonds, vue d'une sortie, visite) : « Ranger dans » caché pendant le guidage ; résumé d'une trace coupée en une phrase claire (« La trace s’est interrompue 2 fois… »). Décidé avec le propriétaire : vitesses de lecture d'une sortie en « Lent · Normal · Rapide » avec la durée du replay (1 min 30, 40 s, 15 s, quelle que soit la longueur ; le facteur « ×460 » en bulle) ; balise par vent nul : « Calme », sans flèche.
+- Régression trouvée en passant : le ménage du matin avait cassé le style de tous les boutons segmentés (`.segments button button`), rétabli.
+
 ## Écartés (faux positifs)
 
 Noms propres et textes des services officiels (bulletins, FFVL) restés en français ; changement de langue pendant une boîte de dialogue ou une partie de jeu (impossible : Paramètres n'est pas atteignable) ; « Calcul… » de l'eau sur réseau lent (jusqu'à 40 s, quatre serveurs Overpass, puis message et Réessayer) ; Horizon sur réseau lent (plus de 40 s de chargement, normal à 4 s par requête).

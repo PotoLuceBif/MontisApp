@@ -127,9 +127,11 @@ export function creerFicheBalise(map, { onFermer = () => {}, onRetour = null, on
     $('.bf-nom').textContent = station.nom;
     // Sans réseau, un relevé récent n'est plus du direct, quel que soit son âge
     poser($('.bf-etat'), etat === 'actif' && estHorsLigne() ? 'bf.enregistre' : LIBELLES_ETAT[etat]);
-    const avecCap = Number.isFinite(station.direction);
+    // Vent nul : pas de flèche ni de direction, « Calme » (une girouette immobile garde sa dernière direction)
+    const calme = Number.isFinite(station.moyenne) && station.moyenne < 1 && !(station.rafale >= 3);
+    const avecCap = Number.isFinite(station.direction) && !calme;
     $('.bf-rose-dessin').innerHTML = cadranVent(avecCap ? (station.direction + 180) % 360 : null, 0, '', true);
-    $('.bf-provenance').textContent = avecCap ? texteProvenance(station.direction) : t('bf.direction-inconnue');
+    $('.bf-provenance').textContent = calme ? t('bf.calme') : avecCap ? texteProvenance(station.direction) : t('bf.direction-inconnue');
     $('[data-bf-moyen]').textContent = kmh(station.moyenne);
     $('[data-bf-rafale]').textContent = kmh(station.rafale);
     $('[data-bf-minimum]').textContent = kmh(station.minimum);
@@ -141,7 +143,7 @@ export function creerFicheBalise(map, { onFermer = () => {}, onRetour = null, on
       nom: station.nom,
       detail: etat === 'hs'
         ? t(LIBELLES_ETAT.hs)
-        : `${etat === 'ancien' ? `${t(LIBELLES_ETAT.ancien)} · ` : ''}${texteProvenance(station.direction)}`,
+        : `${etat === 'ancien' ? `${t(LIBELLES_ETAT.ancien)} · ` : ''}${calme ? t('bf.calme') : texteProvenance(station.direction)}`,
       valeur: etat === 'hs' ? '—' : kmh(station.moyenne),
       unite: libelleVent(),
     });

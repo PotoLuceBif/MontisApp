@@ -167,12 +167,12 @@ body:has(#menu-tiroir.ouvert) #barre-haut { left: calc(min(320px, 88vw) + 12px);
   display: flex; border: 1px solid var(--bord); border-radius: 8px; overflow: hidden;
 }
 .relief-bascule { margin-bottom: 12px; }
-.segments button button, .relief-bascule button {
+.segments button, .relief-bascule button {
   flex: 1; padding: 8px 0; border: 0; background: var(--surface-2); color: var(--texte);
   font: 600 14px var(--police); cursor: pointer;
 }
-.segments button:hover:not(.actif) button:hover:not(.actif), .relief-bascule button:hover:not(.actif) { background: var(--survol); }
-.segments button.actif button.actif, .relief-bascule button.actif { background: var(--accent); color: var(--accent-texte); }
+.segments button:hover:not(.actif), .relief-bascule button:hover:not(.actif) { background: var(--survol); }
+.segments button.actif, .relief-bascule button.actif { background: var(--accent); color: var(--accent-texte); }
 
 /* Fond de carte */
 .fond-montis-bloc { display: grid; gap: 8px; margin-bottom: 14px; padding-bottom: 14px; border-bottom: 1px solid var(--bord); }
@@ -1235,12 +1235,12 @@ body:has(#menu-tiroir.ouvert) #barre-haut { left: calc(min(352px, 88vw) + 22px);
   border-radius: 10px;
   background: var(--surface-2);
 }
-.segments button button, .relief-bascule button {
+.segments button, .relief-bascule button {
   min-height: 40px;
   padding: 8px 10px;
   font-size: 13px;
 }
-.segments button.actif button.actif, .relief-bascule button.actif {
+.segments button.actif, .relief-bascule button.actif {
   background: var(--accent);
 }
 .fond-item, .rando-item { transition: background 0.15s ease; }
@@ -2659,6 +2659,8 @@ body:has(#menu-tiroir.ouvert) .visite-retour { display: none; }
 /* Guidage : ce qui reste, les temps et les repères ; le profil reste, le reste du panneau se tait */
 .parcours-guidage { display: grid; gap: 10px; }
 .parcours-guidage[hidden] { display: none; }
+/* Pendant le guidage, ranger le parcours n'a rien à faire là (clarté, 3 décembre 2026) */
+.parcours-guidage:not([hidden]) ~ .parcours-ranger { display: none; }
 .bf-parcours-guidage :is(.parcours-stats, .parcours-alertes, .parcours-repartition, .parcours-couleur, .parcours-legende-couleur, .parcours-nom, .parcours-pied, .parcours-sortie, .pc-infos, .parcours-source, .parcours-etat) { display: none !important; }
 .guidage-etat { margin: 0; color: var(--texte-2); font-size: 12.5px; line-height: 1.4; }
 .guidage-etat:empty { display: none; }
@@ -2867,6 +2869,8 @@ body:has(#menu-tiroir.ouvert) .visite-retour { display: none; }
 }
 .traces-lire svg { width: 22px; height: 22px; fill: currentColor; stroke: currentColor; stroke-width: 2.4; stroke-linejoin: round; stroke-linecap: round; }
 .traces-vitesses { font-variant-numeric: tabular-nums; }
+.traces-vitesses button { display: grid; justify-items: center; gap: 1px; line-height: 1.15; }
+.traces-vitesses button small { font-size: 11px; font-weight: 500; opacity: 0.75; }
 .traces-suivre {
   min-height: 44px; padding: 0 12px; border: 1px solid var(--bord); border-radius: 9px; background: var(--surface-2);
   color: var(--texte-2); font: 650 12px var(--police); cursor: pointer;
@@ -3596,7 +3600,7 @@ body:has(#menu-tiroir.ouvert) .ski-fiche-recherche { left: calc(min(320px, 88vw)
 
 /* ===== Détails ===== */
 .segments, .relief-bascule { gap: 2px; padding: 3px; }
-.segments button button, .relief-bascule button { min-height: 36px; border-radius: 8px; }
+.segments button, .relief-bascule button { min-height: 36px; border-radius: 8px; }
 .menu-ligne, .rando-action-principale { transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease; }
 .menu-ligne:active, .rando-action-principale:active { transform: scale(0.985); }
 
