@@ -124,6 +124,8 @@
   "jeux.surface-meme-echelle": "Tous à la même échelle. Touche un pays pour le poser sur le plus grand.",
   "jeux.surface-ton-rang": "Toi : {n}",
   "jeux.surface-pas-range": "Pas rangé",
+  "jeux.question-suivante": "Question suivante",
+  "jeux.voir-resultat": "Voir le résultat",
   "jeux.surface-juste": "Bien vu : {grand} a {fois} fois la surface de {petit}.",
   "jeux.surface-rate": "Raté : {grand} a {fois} fois la surface de {petit}.",
   "jeux.surface-rang-juste": "Bien rangé !",

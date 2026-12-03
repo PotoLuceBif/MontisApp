@@ -2035,7 +2035,8 @@ export function creerJeux(map, { fermerMenu = () => {}, ouvrirMenu = () => {} } 
     },
 
     // Fin d'une question : score, erreur notée pour la révision, bouton Suivant
-    conclure(juste, texte, apres = '') {
+    // `apres` : ce qui suit le message ; `pause` : rester sur la question répondue, un bouton mène à la suite
+    conclure(juste, texte, apres = '', { pause = false } = {}) {
       const p = this.en;
       p.repondu = true;
       const q = p.questions[p.indice];
@@ -2056,8 +2057,8 @@ export function creerJeux(map, { fermerMenu = () => {}, ouvrirMenu = () => {} } 
       jeu.corps.querySelectorAll('.jeux-passer').forEach((el) => el.remove());
       jeu.corps.querySelectorAll('.jeux-ou-aide').forEach((el) => el.remove());
       const derniere = p.indice === p.questions.length - 1;
-      const message = `<p class="${juste ? 'jeux-bravo' : 'jeux-rate'}">${texte}</p>${apres}`;
-      $('.jeux-retour', jeu.corps).innerHTML = message;
+      const message = `<p class="${juste ? 'jeux-bravo' : 'jeux-rate'}">${texte}</p>`;
+      $('.jeux-retour', jeu.corps).innerHTML = message + apres;
       jeu.meta.textContent = t('jeux.meta-question', { n: p.indice + 1, total: p.questions.length, bonnes: p.bonnes, serie: p.serie });
       this.resume();
       // Pas de bouton Suivant (demande du propriétaire du 17 novembre 2026) : la question suivante vient
@@ -2076,7 +2077,20 @@ export function creerJeux(map, { fermerMenu = () => {}, ouvrirMenu = () => {} } 
         const retour = $('.jeux-retour', jeu.corps);
         if (retour) retour.innerHTML = message;
       };
-      if (q.type?.startsWith('ou')) setTimeout(suite, ATTENTE_OU);
+      if (pause) {
+        const bouton = document.createElement('button');
+        bouton.type = 'button';
+        bouton.className = 'jeux-suivant principal';
+        bouton.textContent = t(derniere ? 'jeux.voir-resultat' : 'jeux.question-suivante');
+        bouton.addEventListener('click', () => {
+          suite();
+          // La question suivante repart sans le message de celle-ci : il ne se mélange pas à elle
+          const retour = $('.jeux-retour', jeu.corps);
+          if (retour && !derniere) retour.innerHTML = '';
+        });
+        $('.jeux-retour', jeu.corps).append(bouton);
+        bouton.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      } else if (q.type?.startsWith('ou')) setTimeout(suite, ATTENTE_OU);
       else suite();
     },
 
@@ -2144,8 +2158,11 @@ export function creerJeux(map, { fermerMenu = () => {}, ouvrirMenu = () => {} } 
       if (rang) {
         // Court : les silhouettes dessous montrent l'ordre (demande du propriétaire du 3 décembre 2026)
         texte = t(juste ? 'jeux.surface-rang-juste' : 'jeux.surface-rang-rate');
-        // Les cinq côte à côte, gardés sous la question suivante avec le message
-        this.conclure(juste, texte, echelleSurface(bon, superficie, reponse));
+        const aide = $('.jeux-surface-aide', jeu.corps);
+        if (aide) aide.hidden = true;
+        // Les cinq côte à côte sous la question répondue, qui reste affichée : la suivante vient au bouton (demande du
+        // propriétaire du 3 décembre 2026 : la question suivante arrivait au-dessus du résumé de la précédente)
+        this.conclure(juste, texte, echelleSurface(bon, superficie, reponse), { pause: true });
         return;
       } else {
         const petit = bon[0];

@@ -4418,6 +4418,9 @@ body.sur-la-lune .lune-visite .lune-visite-panneau.bf { display: grid !important
 .bf-jeu .jeux-retour:has(.jeux-suivant) { display: flex; align-items: center; gap: 8px; text-align: left; }
 .bf-jeu .jeux-retour:has(.jeux-suivant) p { flex: 1; min-width: 0; font-size: 13px; }
 .bf-jeu .jeux-retour .jeux-suivant { flex: none; min-height: 38px; padding: 0 14px; font-size: 14px; }
+/* Surface à cinq : message, silhouettes, puis le bouton en dessous, sur toute la largeur */
+.bf-jeu .jeux-retour:has(.jeux-surface-echelle) { display: grid; text-align: center; }
+.bf-jeu .jeux-retour:has(.jeux-surface-echelle) .jeux-suivant { width: 100%; min-height: 44px; }
 @media (max-width: 640px) {
   .bf-jeu.jeux-compact { gap: 8px; padding-top: 12px; }
   .bf-jeu.jeux-compact .jeux-reduire { display: grid; }
