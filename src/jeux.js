@@ -2114,8 +2114,8 @@ export function creerJeux(map, { fermerMenu = () => {}, ouvrirMenu = () => {} } 
       p.reponseDonnee = { reponse };
       let texte;
       if (rang) {
-        const ordre = bon.map((c) => paysAvecDrapeau(c)).join(' < ');
-        texte = t(juste ? 'jeux.surface-rang-juste' : 'jeux.surface-rang-rate', { ordre });
+        // Court : les silhouettes dessous montrent l'ordre (demande du propriétaire du 3 décembre 2026)
+        texte = t(juste ? 'jeux.surface-rang-juste' : 'jeux.surface-rang-rate');
         // Les cinq côte à côte, gardés sous la question suivante avec le message
         this.conclure(juste, texte, echelleSurface(bon, superficie, juste));
         return;
