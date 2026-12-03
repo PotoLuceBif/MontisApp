@@ -66,6 +66,17 @@ export function poidsZones(distance, rayons) {
 // Au loin, l'effet est négligeable (0,04° à 15 km).
 export const IMPRECISION_RELIEF = 10;
 
+// Hauteur de la caméra 3D au-dessus des yeux, selon le relief tout proche (`hauteurs` : altitudes lues autour, à
+// quelques dizaines de mètres) : sur le plat ou en ville, 4 m ; sur une pente, assez pour passer au-dessus du versant,
+// dont les tuiles grossières faisaient des murs gris, sans dépasser 20 m (demande du propriétaire du 3 décembre 2026 :
+// toujours 20 m, on survolait la carte)
+export const SURELEVATION_MIN = 4;
+export const SURELEVATION_MAX = 20;
+export function surelevation3D(sol, hauteurs) {
+  const montee = Math.max(0, ...hauteurs.filter(Number.isFinite).map((h) => h - sol));
+  return Math.min(SURELEVATION_MAX, Math.max(SURELEVATION_MIN, montee + 2));
+}
+
 // Le plus grand angle du relief entre l'observateur et `distance` (exclue), dans un cap donné.
 // `altitudeA(lng, lat, distance)` lit le relief ; `depuis.altitude` : hauteur des yeux.
 export function angleMaxRelief(depuis, cap, distance, altitudeA, options) {

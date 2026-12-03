@@ -16,14 +16,16 @@ import { chargerSommets, chargerRelief, DISTANCE_MAX } from './panorama-donnees.
 import {
   passageAstre,
   angleApparent, champHorizontal, choisirDepart, choisirEtiquettes, cretesCap, leverCoucherReels, profilHorizon, trajetAstre, directionCamera, ecartCap, estVisible,
-  importanceSommet, pointA, pointCardinal, projeter, relierCretes, declinaisonMagnetique, roulisCamera, lisserCap, directionVers,
+  importanceSommet, pointA, pointCardinal, projeter, relierCretes, declinaisonMagnetique, roulisCamera, lisserCap, directionVers, surelevation3D,
 } from './panorama-calcul.js';
+import { COUCHES_BATIMENTS } from './style-montis.js';
 
 const HAUTEUR_YEUX = 2; // m au-dessus du relief
 const VISEE = 3000; // m : point visé par la caméra 3D, dans la direction du regard
-// En 3D, l'œil passe 20 m au-dessus des yeux : sur une pente, le versant tout proche, dessiné en tuiles grossières,
-// remplissait le bas de l'écran. La visibilité des sommets reste calculée à hauteur d'homme ; la caméra, elle, à 2 m
-const SURELEVATION_3D = 20;
+// En 3D, l'œil passe un peu au-dessus des yeux (4 à 20 m selon la pente, `surelevation3D`) : sur une pente, le versant
+// tout proche, dessiné en tuiles grossières, remplissait le bas de l'écran. La visibilité des sommets reste calculée à
+// hauteur d'homme
+const SURELEVATION_3D = 20; // tant que le relief autour n'est pas lu
 const INCLINAISON_MIN = -40;
 const INCLINAISON_MAX = 35;
 const INCLINAISON_MAX_CIEL = 88; // vue au sol de Soleil et Lune : on lève les yeux jusqu'au zénith
@@ -388,8 +390,8 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
     elements.forEach((e) => remplirEtiquette(e));
   }, ['langue', 'unites', '*']);
 
-  // Hauteur d'où l'on regarde : les yeux, un peu plus haut en 3D (SURELEVATION_3D)
-  const yeuxVue = () => (mode === '3d' ? observateur.camera + SURELEVATION_3D : observateur.altitude);
+  // Hauteur d'où l'on regarde : les yeux, un peu plus haut en 3D (surelevation3D, selon la pente)
+  const yeuxVue = () => (mode === '3d' ? observateur.camera + (observateur.surelevation ?? SURELEVATION_3D) : observateur.altitude);
 
   // ---------- Regard ----------
   function regard() {
@@ -609,7 +611,7 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
       let ouvert = false;
       for (const p of ligne.points) {
         const q = Math.abs(ecartCap(p.cap, vue.cap)) <= demi
-          // Depuis les vrais yeux, ceux du calcul : en 3D, la caméra est 20 m plus haut (SURELEVATION_3D) et une crête
+          // Depuis les vrais yeux, ceux du calcul : en 3D, la caméra est 4 à 20 m plus haut (surelevation3D) et une crête
           // proche, vue de là, tombait loin sous l'horizon (la ligne plongeait jusqu'au premier plan)
           ? projeter(p.cap, angleApparent(p.h - observateur.altitude, p.d, { courbure }), vue)
           : null;
@@ -1033,8 +1035,14 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
     setTimeout(leverVoile, 10000);
     try {
       const modele = map.getSource('osm-vecteur')?.tiles?.[0];
+      // Sommets en échec (serveur des tuiles qui ne répond pas) : le relief et ses crêtes restent, le message le dit
+      // (avant, tout Horizon abandonnait, ligne de crête comprise)
       const [donnees, lecteurRelief] = await Promise.all([
-        ciel ? { sommets: [], incomplet: false } : chargerSommets(observateur, modele, signal),
+        ciel ? { sommets: [], incomplet: false } : chargerSommets(observateur, modele, signal).catch((erreur) => {
+          if (erreur?.name === 'AbortError' || signal.aborted) throw erreur;
+          console.warn('Sommets indisponibles :', erreur);
+          return { sommets: [], incomplet: false, erreur };
+        }),
         chargerRelief(observateur),
       ]);
       if (signal.aborted) return;
@@ -1047,6 +1055,16 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
         observateur.altitude = solLu + HAUTEUR_YEUX;
         observateur.camera = Math.max(observateur.camera, observateur.altitude);
       }
+      // Relief tout proche, pour la hauteur de la caméra 3D : 16 caps à 30, 60 et 120 m
+      const autour = [];
+      for (let i = 0; i < 16; i += 1) {
+        for (const d of [30, 60, 120]) {
+          const p = pointA(observateur, i * 22.5, d);
+          autour.push(relief(p.lng, p.lat, d));
+        }
+      }
+      observateur.surelevation = surelevation3D(observateur.sol, autour);
+      derniereCamera = '';
       await calculerSommets(donnees.sommets, signal);
       if (signal.aborted) return;
       const finCretes = calculerCretes(signal);
@@ -1056,7 +1074,10 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
         if (!signal.aborted) majLevers();
         return;
       }
-      if (!sommets.length) afficherEtat('panorama.aucun');
+      if (donnees.erreur) {
+        echec = source; // relancé au retour du réseau
+        afficherEtat('panorama.erreur', { message: messageErreur(donnees.erreur) });
+      } else if (!sommets.length) afficherEtat('panorama.aucun');
       else if (donnees.incomplet) afficherEtat('panorama.incomplet', null, 6000);
       else if (source === 'centre' && depart.autre === 'gps') afficherEtat('panorama.depuis-centre', null, 7000);
       else if (source === 'centre') afficherEtat('panorama.sans-gps', null, 6000);
@@ -1064,9 +1085,9 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
       else afficherEtat(null);
     } catch (err) {
       if (err?.name === 'AbortError' || signal.aborted) return;
-      console.warn(ciel ? 'Relief indisponible :' : 'Sommets indisponibles :', err);
+      console.warn('Relief indisponible :', err);
       echec = source;
-      afficherEtat(ciel ? 'panorama.erreur-relief' : 'panorama.erreur', { message: messageErreur(err) });
+      afficherEtat('panorama.erreur-relief', { message: messageErreur(err) });
     }
   }
 
@@ -1078,9 +1099,12 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
   }
 
   // ---------- Entrée et sortie ----------
+  // Textes de la carte, et bâtiments 3D : à hauteur d'homme en ville, ils bouchaient toute la vue sur le relief
+  // (3 décembre 2026)
   function cacherTextes() {
     for (const couche of map.getStyle().layers) {
-      if (couche.type !== 'symbol' || couche.layout?.visibility === 'none') continue;
+      const cacher = couche.type === 'symbol' || COUCHES_BATIMENTS.includes(couche.id);
+      if (!cacher || couche.layout?.visibility === 'none') continue;
       textesCaches.add(couche.id);
       map.setLayoutProperty(couche.id, 'visibility', 'none');
     }

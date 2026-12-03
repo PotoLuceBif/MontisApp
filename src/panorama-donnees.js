@@ -17,7 +17,11 @@ const ZONES_SOMMETS = [
   { rayon: 25000, z: 10 },
   { rayon: DISTANCE_MAX, z: 8 },
 ];
+// Près de soi, au zoom 13 comme l'altitude du point (demande du propriétaire du 3 décembre 2026) : au zoom 12, lissé,
+// le relief autour passait 10 à 15 m au-dessus du sol d'une ville au pied d'une pente, et les yeux, posés au-dessus de
+// lui, regardaient de trop haut
 const ZONES_RELIEF = [
+  { rayon: 2000, z: 13 },
   { rayon: 6000, z: 12 },
   { rayon: 25000, z: 10 },
   { rayon: DISTANCE_MAX, z: 9 },
