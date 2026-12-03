@@ -18,6 +18,7 @@ import {
   angleApparent, champHorizontal, choisirDepart, choisirEtiquettes, cretesCap, leverCoucherReels, profilHorizon, trajetAstre, directionCamera, ecartCap, estVisible,
   importanceSommet, pointA, pointCardinal, projeter, relierCretes, declinaisonMagnetique, roulisCamera, lisserCap, directionVers, surelevation3D,
 } from './panorama-calcul.js';
+import { COUCHES_BATIMENTS } from './style-montis.js';
 
 const HAUTEUR_YEUX = 2; // m au-dessus du relief
 const VISEE = 3000; // m : point visé par la caméra 3D, dans la direction du regard
@@ -1034,8 +1035,14 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
     setTimeout(leverVoile, 10000);
     try {
       const modele = map.getSource('osm-vecteur')?.tiles?.[0];
+      // Sommets en échec (serveur des tuiles qui ne répond pas) : le relief et ses crêtes restent, le message le dit
+      // (avant, tout Horizon abandonnait, ligne de crête comprise)
       const [donnees, lecteurRelief] = await Promise.all([
-        ciel ? { sommets: [], incomplet: false } : chargerSommets(observateur, modele, signal),
+        ciel ? { sommets: [], incomplet: false } : chargerSommets(observateur, modele, signal).catch((erreur) => {
+          if (erreur?.name === 'AbortError' || signal.aborted) throw erreur;
+          console.warn('Sommets indisponibles :', erreur);
+          return { sommets: [], incomplet: false, erreur };
+        }),
         chargerRelief(observateur),
       ]);
       if (signal.aborted) return;
@@ -1067,7 +1074,10 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
         if (!signal.aborted) majLevers();
         return;
       }
-      if (!sommets.length) afficherEtat('panorama.aucun');
+      if (donnees.erreur) {
+        echec = source; // relancé au retour du réseau
+        afficherEtat('panorama.erreur', { message: messageErreur(donnees.erreur) });
+      } else if (!sommets.length) afficherEtat('panorama.aucun');
       else if (donnees.incomplet) afficherEtat('panorama.incomplet', null, 6000);
       else if (source === 'centre' && depart.autre === 'gps') afficherEtat('panorama.depuis-centre', null, 7000);
       else if (source === 'centre') afficherEtat('panorama.sans-gps', null, 6000);
@@ -1075,9 +1085,9 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
       else afficherEtat(null);
     } catch (err) {
       if (err?.name === 'AbortError' || signal.aborted) return;
-      console.warn(ciel ? 'Relief indisponible :' : 'Sommets indisponibles :', err);
+      console.warn('Relief indisponible :', err);
       echec = source;
-      afficherEtat(ciel ? 'panorama.erreur-relief' : 'panorama.erreur', { message: messageErreur(err) });
+      afficherEtat('panorama.erreur-relief', { message: messageErreur(err) });
     }
   }
 
@@ -1089,9 +1099,12 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
   }
 
   // ---------- Entrée et sortie ----------
+  // Textes de la carte, et bâtiments 3D : à hauteur d'homme en ville, ils bouchaient toute la vue sur le relief
+  // (3 décembre 2026)
   function cacherTextes() {
     for (const couche of map.getStyle().layers) {
-      if (couche.type !== 'symbol' || couche.layout?.visibility === 'none') continue;
+      const cacher = couche.type === 'symbol' || COUCHES_BATIMENTS.includes(couche.id);
+      if (!cacher || couche.layout?.visibility === 'none') continue;
       textesCaches.add(couche.id);
       map.setLayoutProperty(couche.id, 'visibility', 'none');
     }
