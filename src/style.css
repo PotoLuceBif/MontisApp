@@ -3293,12 +3293,13 @@ body:has(#menu-tiroir.ouvert) .hl-pastille { visibility: hidden; }
 .ski-visite-quitter svg { display: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 :is(#ski-fiche, #bikepark-fiche).fiche-reduite .rando-entete { flex-wrap: nowrap; gap: 8px; }
 :is(#ski-fiche, #bikepark-fiche).fiche-reduite .rando-titres { order: -2; flex: 1; min-width: 0; }
-:is(#ski-fiche, #bikepark-fiche).fiche-reduite .ski-visite-quitter { order: -1; justify-content: center; width: 36px; height: 36px; padding: 0; border-radius: 50%; }
+:is(#ski-fiche, #bikepark-fiche).fiche-reduite .ski-visite-quitter { order: -1; justify-content: center; width: 36px; height: 36px; gap: 0; padding: 0; border-radius: 50%; }
 :is(#ski-fiche, #bikepark-fiche).fiche-reduite .ski-visite-quitter svg { display: block; }
 :is(#ski-fiche, #bikepark-fiche).fiche-reduite .ski-visite-quitter span { display: none; }
 :is(#ski-fiche, #bikepark-fiche).fiche-reduite .ski-visite-calques { display: flex; flex-wrap: wrap; gap: 10px 8px; }
-:is(#ski-fiche, #bikepark-fiche).fiche-reduite .ski-visite-calque { justify-content: center; width: 40px; height: 40px; min-height: 40px; padding: 0; border-radius: 50%; font-size: 0; }
-:is(#ski-fiche, #bikepark-fiche).fiche-reduite .ski-visite-calque.visite-recentrer { flex: 0 0 40px; margin-left: auto; }
+:is(#ski-fiche, #bikepark-fiche).fiche-reduite .ski-visite-calque { justify-content: center; width: 42px; height: 42px; min-height: 42px; gap: 0; padding: 0; border-radius: 12px; font-size: 0; }
+:is(#ski-fiche, #bikepark-fiche).fiche-reduite .ski-visite-calque.visite-recentrer { flex: 0 0 42px; margin-left: auto; border-radius: 12px; }
+:is(#ski-fiche, #bikepark-fiche).fiche-reduite .ski-visite-calque svg { width: 20px; height: 20px; }
 :is(#ski-fiche, #bikepark-fiche).fiche-reduite .ski-visite-calques > :not(.ski-visite-calque) { flex-basis: 100%; }
 :is(#ski-fiche, #bikepark-fiche).fiche-reduite .visite-fonds { display: none; }
 :is(#ski-fiche, #bikepark-fiche).fiche-reduite .ombres-heure { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px 10px; }
