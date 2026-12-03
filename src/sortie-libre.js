@@ -9,7 +9,7 @@ import { creerPastilleCouche } from './couches-actives.js';
 import { creerEnregistrement, effacerTraceInterrompue, telechargerTrace, traceInterrompue } from './guidage-enregistrement.js';
 import { pointsDeTrace, resumeTrace } from './guidage-trace-calcul.js';
 import { demanderChoix } from './dialogue.js';
-import { formatDate, heureCourte, poser, t, ti } from './i18n.js';
+import { formatDate, heureCourte, poser, surLangue, t, ti } from './i18n.js';
 import { formatAltitude, formatDistance, imperial, nombre } from './unites.js';
 import { altitudeRelief } from './relief-donnees.js';
 import { formatDureeReelle, libelleType } from './traces-commun.js';
@@ -187,8 +187,11 @@ function creerSortie(map, { type, reprise }) {
     // La croix cache le panneau ; l'enregistrement continue, la pastille le rappelle (Terminer arrête)
     onFermer: () => cacher(),
   });
-  panneau.titre.textContent = t('sortie-libre.titre');
-  panneau.meta.textContent = libelleType(type);
+  poser(panneau.titre, 'sortie-libre.titre');
+  // Le type suit un changement de langue (Paramètres restent ouverts pendant la sortie)
+  const nommerType = () => { panneau.meta.textContent = libelleType(type); };
+  nommerType();
+  const plusDeLangue = surLangue(nommerType);
   panneau.corps.innerHTML = `
     <div class="sortie-libre">
       <p class="note sortie-libre-etat" role="status" aria-live="polite"></p>
@@ -344,6 +347,7 @@ function creerSortie(map, { type, reprise }) {
     verrou = null;
     enregistrement.sauver();
     document.removeEventListener('visibilitychange', auRetour);
+    plusDeLangue();
     map.off('dragstart', quandOnBouge);
     COUCHES.forEach((id) => map.getLayer(id) && map.removeLayer(id));
     if (map.getSource(SOURCE)) map.removeSource(SOURCE);

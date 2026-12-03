@@ -26,6 +26,8 @@ const PARCOURS = {
   sortie: ['traces-sorties-vide', 'traces-sorties', 'traces-sortie', 'traces-lecture', 'traces-meteo', 'traces-parcours'],
   partage: ['partage-menu', 'partage-point', 'partage-lien-point', 'partage-lien-vue', 'partage-lien-parcours', 'partage-lien-illisible'],
   jeux: ['jeux', 'jeux-drapeaux-reponse', 'jeux-ou-ville-reponse', 'jeux-liste', 'jeux-capitales-fin', 'jeux-fiche'],
+  // Arrivées après la passe du 27 novembre 2026 (planètes, jeux Forme et Surface, sortie libre)
+  nouveautes: ['espace-bande', 'espace-jupiter', 'globe-planete-bulle', 'globe-planete-verifier', 'jeux-forme-reponse', 'jeux-surface-rang-reponse', 'jeux-surface-fin', 'sortie-libre', 'sortie-libre-position', 'sortie-libre-resume'],
   espace: ['globe-nuit', 'globe-ciel-lune', 'globe-lune-bulle', 'lune-visite', 'lune-visite-fiche', 'lune-visite-retour-terre', 'horizon-question', 'panorama', 'panorama-fiche', 'ciel-sol'],
 };
 // PARCOURS_CONDITIONS=coupe,normal : seulement ces conditions (vérifier une correction)
