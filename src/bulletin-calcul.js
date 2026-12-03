@@ -124,21 +124,30 @@ export function cumulsNeige(heures, maintenant = Date.now()) {
 const SANS_ZONE = new Set(['no_distinct_avalanche_problem', 'favourable_situation']);
 const masqueDe = (liste) => liste.reduce((masque, o) => masque | (1 << ORIENTATIONS.indexOf(o)), 0);
 
+// Niveau le plus fort du bulletin entre deux altitudes (tranches qui se chevauchent), sinon le plus fort du jour
+function niveauEntre(niveaux, min, max) {
+  const chevauche = niveaux.filter((n) => (max == null || n.min == null || n.min < max) && (min == null || n.max == null || n.max > min));
+  return Math.max(0, ...(chevauche.length ? chevauche : niveaux).map(({ niveau }) => niveau));
+}
+// Chaque zone porte son niveau de risque (couleur des pentes sur la carte) ; 0 : pas de niveau, champ omis
+const avecNiveau = (zone, niveau) => (niveau ? { ...zone, niveau } : zone);
+
 export function zonesExposees(bulletin) {
   if (!bulletin) return [];
   const zones = bulletin.problemes
     .filter(({ type, orientations }) => !SANS_ZONE.has(type) && orientations.length)
-    .map(({ orientations, min, max }) => ({ masque: masqueDe(orientations), min, max }));
+    .map(({ orientations, min, max }) => avecNiveau({ masque: masqueDe(orientations), min, max }, niveauEntre(bulletin.niveaux, min, max)));
   if (!zones.length && bulletin.orientations.length) {
     const fort = bulletin.niveaux.reduce((meilleur, n) => (!meilleur || n.niveau > meilleur.niveau ? n : meilleur), null);
     const parAltitude = new Set(bulletin.niveaux.map(({ niveau }) => niveau)).size > 1 && fort && (fort.min != null || fort.max != null);
-    zones.push({ masque: masqueDe(bulletin.orientations), min: parAltitude ? fort.min : null, max: parAltitude ? fort.max : null });
+    zones.push(avecNiveau({ masque: masqueDe(bulletin.orientations), min: parAltitude ? fort.min : null, max: parAltitude ? fort.max : null }, fort?.niveau ?? 0));
   }
   // Mêmes altitudes : une seule zone, orientations réunies
   const parTranche = new Map();
   for (const zone of zones) {
     const cle = `${zone.min}/${zone.max}`;
-    parTranche.set(cle, { ...zone, masque: (parTranche.get(cle)?.masque ?? 0) | zone.masque });
+    const deja = parTranche.get(cle);
+    parTranche.set(cle, avecNiveau({ ...zone, masque: (deja?.masque ?? 0) | zone.masque }, Math.max(deja?.niveau ?? 0, zone.niveau ?? 0)));
   }
   return [...parTranche.values()];
 }

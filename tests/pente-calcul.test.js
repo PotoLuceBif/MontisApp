@@ -177,6 +177,19 @@ describe('pentes exposées selon le bulletin', () => {
     expect(zonesDepuisTexte(undefined)).toEqual([]);
   });
 
+  it('niveau de risque d’une pente exposée, et zones avec niveau dans l’adresse', async () => {
+    const { niveauExpose } = await import('../src/pente-calcul.js');
+    const z = [{ masque: 1, min: 2000, max: null, niveau: 3 }, { masque: 1, min: null, max: null, niveau: 2 }];
+    expect(niveauExpose(z, 0, 35, 2500)).toBe(3);
+    expect(niveauExpose(z, 0, 35, 1500)).toBe(2);
+    expect(niveauExpose(z, 0, 25, 2500)).toBe(-1);
+    expect(niveauExpose(z, 180, 35, 2500)).toBe(-1);
+    expect(niveauExpose([{ masque: 1, min: null, max: null }], 0, 35, 2500)).toBe(0);
+    expect(zonesVersTexte(z)).toBe('1-2000-x-3_1-x-x-2');
+    expect(zonesDepuisTexte('1-2000-x-3_1-x-x-2')).toEqual(z);
+    expect(zonesDepuisTexte('1-2000-x-9')).toEqual([]);
+  });
+
   it('ne peint que les cellules retenues', () => {
     const pentes = new Float32Array([40, 40, 40, 40]);
     const pixels = pixelsTuile({ pentes, orientations: new Float32Array(4), cote: 2, genre: 'pentes', taille: 2, garder: (k) => k === 3 });
