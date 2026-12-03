@@ -60,6 +60,7 @@ export function creerOptionPentes(map) {
       <p class="pentes-loin-texte"></p>
       <button type="button" class="pentes-zoomer">${ICONE_LOUPE}<span data-i18n="pentes.zoomer"></span></button>
     </div>
+    <p class="note pentes-indice" data-i18n="pentes.indice"></p>
     <p class="note pentes-etat" role="status"></p>
     <div class="pentes-details">
       <div class="pentes-legende" data-pour="pentes">
@@ -172,6 +173,7 @@ export function creerOptionPentes(map) {
       b.setAttribute('aria-pressed', String(actif));
     });
     details.hidden = couche.choix === 'aucune';
+    bloc.querySelector('.pentes-indice').hidden = couche.choix !== 'aucune';
     bloc.querySelectorAll('.pentes-legende').forEach((l) => { l.hidden = l.dataset.pour !== couche.choix; });
     majEtat();
     if (pastille.visible) pastille.maj();

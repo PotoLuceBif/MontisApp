@@ -60,6 +60,7 @@ export function creerActiviteParcours(map, activite, { fermerMenu = () => {}, ou
     <div class="pc-sections"></div>
     <div class="pc-options"></div>
     <h4 class="activite-titre" ${ti('parcours.mes')}>${t('parcours.mes')}</h4>
+    <p class="note parcours-mes-vide" ${ti('parcours.mes-vide')}>${t('parcours.mes-vide')}</p>
     <section class="parcours-mes" hidden>
       <div class="parcours-mes-liste"></div>
     </section>
@@ -371,6 +372,7 @@ export function creerActiviteParcours(map, activite, { fermerMenu = () => {}, ou
   function rendreMesParcours() {
     const parcours = stockage.lister();
     blocMes.hidden = !parcours.length;
+    $('.parcours-mes-vide').hidden = parcours.length > 0;
     listeMes.replaceChildren(...parcours.map(ligneParcours));
   }
 
