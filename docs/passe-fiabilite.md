@@ -62,6 +62,7 @@ Relecture « en débutant » de 22 écrans principaux (accueil, présentation, o
 - Relief : « Pentes · Orientation » éteints disent ce que fait chacun.
 - États vides qui disent quoi faire : Traces (importer ou « Démarrer une sortie »), parcours (« Créer un parcours »), recherche dans la zone (déplacer, dézoomer, relancer), zones hors ligne (« Télécharger une zone »).
 - Présentation : « Globe » devenu Espace (planètes, galaxies), nouveaux jeux cités.
+- Écrans profonds relus (éditeur de parcours, guidage et son résumé, fiches d'un terrain et d'une balise, analyse du vent, plafonds, vue d'une sortie, visite) : « Ranger dans » caché pendant le guidage ; résumé d'une trace coupée en une phrase claire (« La trace s’est interrompue 2 fois… »). Restent à décider avec le propriétaire : vitesses de lecture d'une sortie (« ×210 ») sans titre, flèche de direction d'une balise par vent nul.
 - Régression trouvée en passant : le ménage du matin avait cassé le style de tous les boutons segmentés (`.segments button button`), rétabli.
 
 ## Écartés (faux positifs)

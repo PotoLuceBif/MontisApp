@@ -2659,6 +2659,8 @@ body:has(#menu-tiroir.ouvert) .visite-retour { display: none; }
 /* Guidage : ce qui reste, les temps et les repères ; le profil reste, le reste du panneau se tait */
 .parcours-guidage { display: grid; gap: 10px; }
 .parcours-guidage[hidden] { display: none; }
+/* Pendant le guidage, ranger le parcours n'a rien à faire là (clarté, 3 décembre 2026) */
+.parcours-guidage:not([hidden]) ~ .parcours-ranger { display: none; }
 .bf-parcours-guidage :is(.parcours-stats, .parcours-alertes, .parcours-repartition, .parcours-couleur, .parcours-legende-couleur, .parcours-nom, .parcours-pied, .parcours-sortie, .pc-infos, .parcours-source, .parcours-etat) { display: none !important; }
 .guidage-etat { margin: 0; color: var(--texte-2); font-size: 12.5px; line-height: 1.4; }
 .guidage-etat:empty { display: none; }
