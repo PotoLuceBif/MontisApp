@@ -153,12 +153,14 @@ body:has(#menu-tiroir.ouvert) #barre-haut { left: calc(min(320px, 88vw) + 12px);
 }
 :where(.menu-contenu) input[type='number']:focus,
 :where(.menu-contenu) input[type='text']:focus { outline: 2px solid var(--accent); border-color: transparent; }
-.menu-contenu button:not([class]) {
+/* Bouton nu d'un menu : sans classe, ou dont la classe a été vidée (classList.remove laisse class="" : le même bouton
+   changeait d'allure après le premier choix, 3 décembre 2026). Jamais dans un sélecteur ni une barre d'onglets */
+.menu-contenu :not(.segments, .fond-parties, .fond-onglets, .relief-bascule, [role='tablist']) > button:is(:not([class]), [class='']) {
   height: 36px; margin: 2px 4px 6px 0; padding: 0 12px;
   border: 1px solid var(--bord); border-radius: 8px; background: var(--surface-2); color: var(--texte);
   font: 600 13px var(--police); cursor: pointer;
 }
-.menu-contenu button:not([class]):hover { background: var(--survol); }
+.menu-contenu :not(.segments, .fond-parties, .fond-onglets, .relief-bascule, [role='tablist']) > button:is(:not([class]), [class='']):hover { background: var(--survol); }
 
 /* Contrôles segmentés : onglets, 2D | 3D, thème */
 .segments, .fond-onglets, .relief-bascule {

@@ -10,7 +10,7 @@ import { langue } from './preferences.js';
 import { surLangue, t, ta, ti, tt } from './i18n.js';
 import {
   DUREES_LISTE, LONGUEUR_COURTE, ZONES, cleRecord, formatChrono, index, indexCapitales, jumeau, meilleur, melanger, nomPays, paysDeZone,
-  proposerChoix, reconnaitre, suggerer, distanceKm, distancePays, dansPays, seuilVille, SEUIL_PETIT_PAYS, noterErreur, lireErreur, trierFiches, priseAuVol, normaliser,
+  proposerChoix, reconnaitre, suggerer, distanceKm, distancePays, dansPays, pointDansPays, seuilVille, SEUIL_PETIT_PAYS, noterErreur, lireErreur, trierFiches, priseAuVol, normaliser,
   densite, dureeListeErreurs, questionSeule, resumeFuseaux, zonesArchipel, dansArchipel, plusProcheDuFleuve,
   partiesPrincipales, dessinSilhouette, paysAutour, questionsSurface, ordreSurface, deplacerSurSphere,
 } from './jeu-calcul.js';
@@ -938,19 +938,22 @@ export function creerJeux(map, { fermerMenu = () => {}, ouvrirMenu = () => {} } 
     // Point culminant d'un pays sur sa fiche : une petite montagne et son nom, pour se situer (demande du
     // propriétaire du 25 novembre 2026). Sans position (rien dans Wikidata) ou null : retiré.
     repereSommet: null,
-    sommet(sommet) {
+    // Le triangle pose sa base sur le sommet, le nom part à droite : ancré au milieu, tout le bloc était centré et le
+    // triangle tombait à gauche, hors du pays (Djebel Chambi, 3 décembre 2026)
+    sommet(sommet, code) {
       if (!sommet || !Number.isFinite(sommet.lng) || !Number.isFinite(sommet.lat)) {
         this.repereSommet?.remove();
         this.repereSommet = null;
         return;
       }
+      const point = pointDansPays([sommet.lng, sommet.lat], donnees.geometries.get(code));
       if (!this.repereSommet) {
         const element = document.createElement('div');
         element.className = 'jeux-sommet';
         element.innerHTML = '<svg viewBox="0 0 24 20" aria-hidden="true"><path d="M12 2 22.5 18.5h-21Z"/><path class="neige" d="M12 2 15.7 7.8 13.6 7l-1.6 1.4L10.4 7l-2.1.8Z"/></svg><span></span>';
-        this.repereSommet = new maplibregl.Marker({ element, anchor: 'bottom' }).setLngLat([sommet.lng, sommet.lat]).addTo(map);
+        this.repereSommet = new maplibregl.Marker({ element, anchor: 'bottom-left', offset: [-11, 0] }).setLngLat(point).addTo(map);
       }
-      this.repereSommet.setLngLat([sommet.lng, sommet.lat]);
+      this.repereSommet.setLngLat(point);
       this.repereSommet.getElement().querySelector('span').textContent =
         `${majuscule(sommet[langue()] ?? sommet.fr)} · ${formatAltitude(sommet.altitude)}`;
     },
@@ -2293,7 +2296,7 @@ export function creerJeux(map, { fermerMenu = () => {}, ouvrirMenu = () => {} } 
       globe.toutEffacer();
       globe.marquer(code, 'question');
       globe.lieux([], { position: pays.capitale.position, nom: capitale(code), juste: null });
-      globe.sommet(donnees.fiches?.[code]?.sommet);
+      globe.sommet(donnees.fiches?.[code]?.sommet, code);
       const position = `${p.indice + 1} / ${p.fiches.length}`;
       jeu.meta.textContent = position;
       jeu.definirResume({ nom: nom(code), detail: t('jeux.carte-fiches'), valeur: position, unite: '' });

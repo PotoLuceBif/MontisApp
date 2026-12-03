@@ -197,6 +197,24 @@ export function dansPays(point, multipolygone) {
   return multipolygone.some(([exterieur, ...trous]) => dansAnneau(point, exterieur) && !trous.some((trou) => dansAnneau(point, trou)));
 }
 
+// Point à montrer dans le pays (sommet d'une fiche) : un sommet de frontière (Everest, Zugspitze) tombe souvent juste
+// hors du contour simplifié ; il va alors au plus proche point du pays, cherché en cercles autour de lui, poussé de
+// `marge` km vers l'intérieur. Au-delà de `rayon` km (île lointaine, outre-mer), il reste à sa place
+export function pointDansPays(point, multipolygone, marge = 8, rayon = 60) {
+  if (!point || !multipolygone || dansPays(point, multipolygone)) return point;
+  const kx = Math.cos((point[1] * Math.PI) / 180) * 111.32;
+  const decale = (km, angle) => [point[0] + (km * Math.cos(angle)) / kx, point[1] + (km * Math.sin(angle)) / 110.57];
+  for (let km = 2; km <= rayon; km += 2) {
+    for (let i = 0; i < 32; i += 1) {
+      const angle = (i / 32) * 2 * Math.PI;
+      if (!dansPays(decale(km, angle), multipolygone)) continue;
+      const loin = decale(km + marge, angle);
+      return dansPays(loin, multipolygone) ? loin : decale(km, angle);
+    }
+  }
+  return point;
+}
+
 // Distance d'un point à un segment, en km, sur une projection plate autour du point (assez juste à l'échelle d'un pays)
 function distanceSegment(p, a, b) {
   const kx = Math.cos((p[1] * Math.PI) / 180) * 111.32;

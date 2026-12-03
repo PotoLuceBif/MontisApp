@@ -23,11 +23,36 @@ function toile(largeur, hauteur = largeur) {
   return canvas;
 }
 
-async function tuileSource(couche, n, ligne, colonne, signal) {
+async function tuileSource(couche, n, ligne, colonne, signal, essais = 2) {
   const { adresse, ext } = COUCHES[couche];
-  const reponse = await fetch(`${adresse}/${n}/${ligne}/${colonne}.${ext}`, { signal });
-  if (!reponse.ok) throw new Error(`HTTP ${reponse.status}`);
-  return createImageBitmap(await reponse.blob());
+  try {
+    const reponse = await fetch(`${adresse}/${n}/${ligne}/${colonne}.${ext}`, { signal });
+    if (!reponse.ok) throw new Error(`HTTP ${reponse.status}`);
+    return await createImageBitmap(await reponse.blob());
+  } catch (erreur) {
+    // Moon Trek lâche des tuiles par moments : on redemande, sauf si MapLibre a abandonné la tuile
+    if (signal?.aborted || essais <= 0) throw erreur;
+    await new Promise((fin) => setTimeout(fin, 400));
+    return tuileSource(couche, n, ligne, colonne, signal, essais - 1);
+  }
+}
+
+// Une tuile source manquante est prise dans sa tuile parente, agrandie : sans elle, l'ombrage manquait sur une bande
+// de la tuile, plate à côté du relief voisin, d'où une couture droite (visite de la Lune, 3 décembre 2026)
+async function tuileOuParente(couche, n, ligne, colonne, signal) {
+  try {
+    return { image: await tuileSource(couche, n, ligne, colonne, signal), sx: 0, sy: 0, cote: COTE };
+  } catch (erreur) {
+    for (let d = 1; d <= Math.min(n, 3); d++) {
+      if (signal?.aborted) break;
+      try {
+        const image = await tuileSource(couche, n - d, ligne >> d, colonne >> d, signal, 0);
+        const cote = COTE >> d;
+        return { image, sx: (colonne & ((1 << d) - 1)) * cote, sy: (ligne & ((1 << d) - 1)) * cote, cote };
+      } catch { /* niveau suivant */ }
+    }
+    throw erreur;
+  }
 }
 
 // Dessine une couche plate carrée sur la tuile Mercator z/x/y
@@ -40,8 +65,8 @@ async function dessinerCouche(contexte, couche, z, x, y, signal) {
   const demandes = [];
   for (let ligne = lig0; ligne <= lig1; ligne++) {
     for (let colonne = col0; colonne <= col1; colonne++) {
-      demandes.push(tuileSource(couche, n, ligne, colonne, signal).then((image) => {
-        m.drawImage(image, (colonne - col0) * COTE, (ligne - lig0) * COTE);
+      demandes.push(tuileOuParente(couche, n, ligne, colonne, signal).then(({ image, sx, sy, cote }) => {
+        m.drawImage(image, sx, sy, cote, cote, (colonne - col0) * COTE, (ligne - lig0) * COTE, COTE, COTE);
         image.close?.();
       }));
     }
