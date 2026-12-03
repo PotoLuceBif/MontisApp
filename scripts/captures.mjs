@@ -324,6 +324,42 @@ const cameraSimulee = (p) => p.evaluate(() => {
   const flux = toile.captureStream(10);
   navigator.mediaDevices.getUserMedia = async () => flux;
 });
+// Caméra simulée qui filme le vrai paysage : la crête calculée par Montis, dessinée au cap de la boussole simulée
+// plus `erreurCap` (la boussole se trompe d'autant), ciel clair au-dessus, sol texturé dessous (calage automatique)
+const cameraCrete = (erreurCap, erreurIncl = 0) => (p) => p.evaluate(([eCap, eIncl]) => {
+  const toile = document.createElement('canvas');
+  toile.width = window.innerWidth;
+  toile.height = window.innerHeight;
+  const g = toile.getContext('2d');
+  let crete = null;
+  import('/src/horizon-calage.js').then((m) => { crete = m.crete; });
+  const peindre = () => {
+    const e = window.horizonMontis?.etat();
+    const [L, H] = [toile.width, toile.height];
+    g.fillStyle = '#3d4436';
+    g.fillRect(0, 0, L, H);
+    if (!crete || !e?.profil || !e.capteur) return;
+    const vue = { cap: e.capteur.cap + eCap, inclinaison: e.capteur.inclinaison + eIncl, champ: e.champ, largeur: L, hauteur: H };
+    const points = crete(e.profil, vue, { pas: 3 });
+    if (points.length < 2) return;
+    const ciel = g.createLinearGradient(0, 0, 0, H);
+    ciel.addColorStop(0, '#6f95bd');
+    ciel.addColorStop(1, '#d4dde6');
+    g.fillStyle = ciel;
+    g.beginPath();
+    g.moveTo(points[0].x, 0);
+    for (const q of points) g.lineTo(q.x, q.y);
+    g.lineTo(points[points.length - 1].x, 0);
+    g.closePath();
+    g.fill();
+    // Un bâtiment sombre qui dépasse, comme un piège
+    g.fillStyle = '#2b2f2a';
+    g.fillRect(L * 0.1, H * 0.35, L * 0.08, H * 0.4);
+  };
+  setInterval(peindre, 100);
+  const flux = toile.captureStream(10);
+  navigator.mediaDevices.getUserMedia = async () => flux;
+}, [erreurCap, erreurIncl]);
 const FICHIERS_DEMO = {
   'rando.gpx': { mimeType: 'application/gpx+xml', contenu: gpxRando },
   'velo.tcx': { mimeType: 'application/xml', contenu: tcxVelo },
@@ -1050,7 +1086,8 @@ const ECRANS = [
   { nom: 'horizon-question-ici', lien: VUE_BREVENT, position: BREVENT, actions: [clic('#onglet-explorer'), clic('.bande-carte[data-carte="horizon"]'), attendre('.demande-lieu')] },
   { nom: 'horizon-repere', lien: VUE_BREVENT, actions: [clic('#onglet-explorer'), clic('.bande-carte[data-carte="horizon"]'), attendre('.demande-lieu'), clic('.demande-lieu-carte'), attendre('.choix-endroit')] },
   { nom: 'panorama-boussole', lien: VUE_BREVENT, position: BREVENT, actions: [...ouvrirPanorama, boussoleSimulee(150, 5), (p) => p.waitForTimeout(1500), glisserPanorama(-60, 0), (p) => p.waitForTimeout(2500)] },
-  { nom: 'panorama-camera', lien: VUE_BREVENT, position: BREVENT, actions: [cameraSimulee, ...ouvrirPanorama, boussoleSimulee(150, 3), (p) => p.waitForTimeout(1000), clic('.pano-modes [data-mode="camera"]'), (p) => p.waitForTimeout(5000)] },
+  { nom: 'panorama-camera', lien: VUE_BREVENT, position: BREVENT, actions: [cameraSimulee, ...ouvrirPanorama, boussoleSimulee(150, 3), (p) => p.waitForTimeout(1000), clic('.pano-modes [data-mode="camera"]'), (p) => p.waitForTimeout(5000), async (p) => console.log('CALAGE', await p.evaluate(() => JSON.stringify({ etat: window.horizonMontis?.etat().calage, recalage: window.horizonMontis?.etat().recalage, resultat: window.horizonMontis?.etat().resultat })))] },
+  { nom: 'panorama-calage', lien: VUE_BREVENT, position: BREVENT, actions: [cameraCrete(5, -1.5), ...ouvrirPanorama, boussoleSimulee(150, 3), (p) => p.waitForTimeout(1000), clic('.pano-modes [data-mode="camera"]'), (p) => attendreSur(p, () => /cale|inclinaison/.test(document.querySelector('.pano-calage')?.dataset.etat ?? ''), null, 30000), (p) => p.waitForTimeout(2500), async (p) => console.log('CALAGE', await p.evaluate(() => JSON.stringify({ etat: window.horizonMontis.etat().calage, recalage: window.horizonMontis.etat().recalage, resultat: window.horizonMontis.etat().resultat })))] },
   // « Voir l'horizon d'ici » depuis la fiche d'un point (sans position : le point choisi)
   { nom: 'panorama-point', lien: VUE_BREVENT, simuler: true, actions: [appuiLong(0.5, 0.42), attendre('.point-horizon'), (p) => p.waitForTimeout(800), clicVisible('.point-horizon'), ...attendreHorizon()] },
   { nom: 'panorama-fiche', lien: VUE_BREVENT, position: BREVENT, actions: [...ouvrirPanorama, (p) => p.evaluate(() => { const nom = [...document.querySelectorAll('.pano-sommet:not([hidden])')].find((e) => e.textContent.includes('Midi')) ?? document.querySelector('.pano-sommet:not([hidden])'); const r = nom.getBoundingClientRect(); const o = { bubbles: true, pointerId: 1, clientX: r.left + 10, clientY: r.bottom - 10 }; nom.dispatchEvent(new PointerEvent('pointerdown', o)); nom.dispatchEvent(new PointerEvent('pointerup', o)); }), (p) => p.waitForTimeout(800)] },

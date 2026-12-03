@@ -4632,6 +4632,16 @@ body.panorama-camera #panorama { background: #000; }
 .pano-reglages { display: flex; justify-content: center; gap: 8px; margin-bottom: 8px; }
 #panorama :is(.pano-boussole, .pano-recalage) { display: flex; height: 40px; align-items: center; gap: 7px; padding: 0 13px; border-radius: 20px; }
 #panorama .pano-recalage[hidden] { display: none; }
+/* Calage automatique sur la crête (H.1) : un point qui dit l'état, vert calé, ambre à la main, gris sans calage */
+#panorama .pano-calage { display: flex; height: 40px; align-items: center; gap: 8px; padding: 0 13px; border-radius: 20px; }
+#panorama .pano-calage[hidden] { display: none; }
+#panorama .pano-calage span { white-space: nowrap; }
+.pano-calage i { width: 9px; height: 9px; flex: none; border-radius: 50%; background: var(--texte-2); }
+.pano-calage[data-etat='cale'] i, .pano-calage[data-etat='inclinaison'] i { background: #3ddc97; }
+.pano-calage[data-etat='recherche'] i { background: var(--accent); animation: calage-cherche 1.1s ease-in-out infinite; }
+.pano-calage[data-etat='main'] i { background: #f5b84c; }
+@keyframes calage-cherche { 50% { opacity: 0.3; } }
+@media (prefers-reduced-motion: reduce) { .pano-calage[data-etat='recherche'] i { animation: none; } }
 #panorama .pano-boussole[aria-pressed='true'] { border-color: var(--accent-sombre); color: var(--accent-sombre); }
 .pano-boussole .plein { fill: currentColor; }
 .pano-cap { display: flex; justify-content: center; }
