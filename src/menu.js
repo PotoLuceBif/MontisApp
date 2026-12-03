@@ -1002,11 +1002,6 @@ export function initMenu(map) {
       cle: 'globe', image: vignette('globe'), titre: 'explorer.globe', detail: () => ['explorer.globe-detail'],
       action: () => {
         document.body.classList.remove('eclairage-ferme');
-        // L'endroit regardé de près sert aux heures de visibilité des planètes (« Visible cette nuit »)
-        if (map.getZoom() >= 5) {
-          const { lng, lat } = map.getCenter();
-          ecrire('espace-lieu', { lng: Math.round(lng * 100) / 100, lat: Math.round(lat * 100) / 100 });
-        }
         map.flyTo({ zoom: 1.6, pitch: 0, bearing: 0, duration: 2600, essential: true });
         dessinerAstres();
         montrerBande('espace');

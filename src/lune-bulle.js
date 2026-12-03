@@ -10,7 +10,7 @@ import { opaciteCiel, tempsSideral } from './ciel-calcul.js';
 import { placerSoleil, projeterSoleil } from './soleil-ciel-calcul.js';
 import { instantEspace } from './heure-espace.js';
 import { formatTemp, nombre } from './unites.js';
-import { lire } from './reglages.js';
+import { ecrire, lire } from './reglages.js';
 
 const MILLIONS_KM_PAR_UA = 149.6;
 
@@ -38,7 +38,12 @@ export function initBulleLune(map, ciel) {
         <div data-planete><dt data-i18n="planete.lunes"></dt><dd data-chiffre="lunes"></dd></div>
         <div data-planete><dt data-i18n="planete.temperature"></dt><dd data-chiffre="temperature"></dd></div>
       </dl>
-      <p class="lune-bulle-soir" data-planete></p>
+      <div class="lune-bulle-nuit" data-planete>
+        <button type="button" class="lune-bulle-verifier"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3.5 13.5 12-6 2 4-12 6Z"/><path d="m15.5 7.5 3-1.5 2 4-3 1.5"/><path d="M9.5 15.5 7 21M11 15l3 6"/></svg><span data-i18n="planete.verifier"></span></button>
+        <p class="lune-bulle-soir"></p>
+        <p class="lune-bulle-depuis"><span></span> · <button type="button" class="lien" data-i18n="planete.changer-lieu"></button></p>
+        <div class="lune-bulle-lieu" hidden></div>
+      </div>
       <p data-cle="culture"></p>
       <p class="lune-bulle-missions" data-planete><strong data-i18n="planete.missions"></strong> <span></span></p>
       <small data-i18n="galaxie.agrandie"></small>
@@ -85,6 +90,26 @@ export function initBulleLune(map, ciel) {
     return t('planete.jours', { n: nombre(heures / 24, 0) });
   }
   const dureeAnnee = (jours) => (jours < 1000 ? t('planete.jours', { n: nombre(jours, 0) }) : t('planete.ans', { n: nombre(jours / 365.25, jours < 20000 ? 1 : 0) }));
+  const verifier = galaxie.querySelector('.lune-bulle-verifier');
+  const depuis = galaxie.querySelector('.lune-bulle-depuis');
+  const choixLieu = galaxie.querySelector('.lune-bulle-lieu');
+  function choisirLieu() {
+    const id = astre.slice('planete:'.length);
+    verifier.hidden = true;
+    depuis.hidden = true;
+    galaxie.querySelector('.lune-bulle-soir').textContent = '';
+    import('./planete-lieu.js').then(({ ouvrirChoixLieu }) => ouvrirChoixLieu(choixLieu, {
+      centre: map.getCenter(),
+      surChoix: (lieu) => {
+        ecrire('espace-lieu', lieu);
+        choixLieu.hidden = true;
+        choixLieu.replaceChildren();
+        if (astre === `planete:${id}`) remplirChiffres(id);
+      },
+    })).catch((e) => console.warn('Espace :', e));
+  }
+  verifier.addEventListener('click', choisirLieu);
+  depuis.querySelector('button').addEventListener('click', choisirLieu);
   function remplirChiffres(id) {
     galaxie.querySelector('.lune-bulle-missions span').textContent = t(`planete.${id}.missions`);
     const soir = galaxie.querySelector('.lune-bulle-soir');
@@ -97,9 +122,13 @@ export function initBulleLune(map, ciel) {
       chiffre('annee', dureeAnnee(f.annee));
       chiffre('lunes', f.lunes ? nombre(f.lunes) : t('planete.aucune-lune'));
       chiffre('temperature', Array.isArray(f.temperature) ? `${formatTemp(f.temperature[0])} … ${formatTemp(f.temperature[1])}` : formatTemp(f.temperature));
-      // Vu de l'endroit regardé de près avant de partir dans l'espace (sinon de la dernière vue gardée)
-      const lieu = lire('espace-lieu', null) ?? lire('vue', null);
-      if (!lieu) return;
+      // Vu du lieu choisi (« Vérifier » : ta position ou une ville cherchée), demande du propriétaire du 3 décembre 2026
+      const lieu = lire('espace-lieu', null);
+      const choisi = Boolean(lieu?.nom && Number.isFinite(lieu.lat) && Number.isFinite(lieu.lng));
+      verifier.hidden = choisi || !choixLieu.hidden;
+      depuis.hidden = !choisi || !choixLieu.hidden;
+      if (!choisi) return;
+      poser(depuis.querySelector('span'), 'planete.depuis', { lieu: lieu.nom });
       const v = visibiliteNuit(id, new Date(), lieu.lat, lieu.lng);
       const instrument = id === 'uranus' ? ` ${t('planete.aux-jumelles')}` : id === 'neptune' ? ` ${t('planete.au-telescope')}` : '';
       soir.textContent = v
@@ -122,6 +151,8 @@ export function initBulleLune(map, ciel) {
     bulle.querySelector('[data-action="infos"]').hidden = estGalaxie;
     bulle.querySelector('[data-action="visiter"]').hidden = quoi !== 'lune';
     galaxie.hidden = !estGalaxie;
+    choixLieu.hidden = true;
+    choixLieu.replaceChildren();
     if (estPlanete) remplirPlanete(planete);
     else if (estGalaxie) {
       const id = quoi.slice('galaxie:'.length);

@@ -3845,6 +3845,37 @@ body.sur-la-lune .lune-visite .lune-visite-panneau.bf { display: grid !important
 .lune-bulle-galaxie [data-planete][hidden] { display: none; }
 .lune-bulle-soir { padding: 7px 9px; border-radius: 10px; background: var(--accent-doux); color: var(--texte); font-weight: 600; }
 .lune-bulle-soir:empty { display: none; }
+/* « Visible cette nuit ? » : un appui pour choisir d'où regarder (ta position ou une ville), 3 décembre 2026 */
+.lune-bulle-nuit { display: grid; gap: 6px; }
+.lune-bulle-nuit [hidden] { display: none !important; }
+.lune-bulle .lune-bulle-verifier {
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 8px 10px; border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); background: var(--accent-doux); color: var(--texte); font-weight: 600; text-align: left;
+}
+.lune-bulle-verifier svg, .planete-lieu-ici svg, .planete-lieu-recherche svg {
+  width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
+}
+.lune-bulle-verifier svg { color: var(--accent); }
+.lune-bulle-depuis { margin: 0; color: var(--texte-2); font-size: 12px; }
+.lune-bulle-depuis .lien { min-height: 0; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; }
+.lune-bulle-lieu { display: grid; gap: 6px; }
+.lune-bulle .planete-lieu-ici {
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 8px 10px; border-radius: 10px;
+  border: 1px solid var(--bord); background: var(--surface-2, var(--surface)); color: var(--texte); font-weight: 600; text-align: left;
+}
+.planete-lieu-recherche {
+  display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--bord); background: var(--surface); color: var(--texte-2);
+}
+.planete-lieu-recherche input { flex: 1; min-width: 0; height: 38px; border: 0; background: none; color: var(--texte); font: inherit; font-size: 16px; outline: none; }
+.planete-lieu-recherche:focus-within { border-color: var(--accent); }
+:root .planete-lieu-recherche input:is(:focus, :focus-visible) { outline: none !important; border: 0; box-shadow: none !important; } /* le cadre du champ montre déjà le focus */
+.planete-lieu-message { margin: 0; color: var(--texte-2); font-size: 12px; }
+.planete-lieu-resultats { display: grid; gap: 2px; max-height: 180px; overflow-y: auto; }
+.lune-bulle .planete-lieu-resultats button {
+  display: grid; gap: 1px; width: 100%; min-height: 40px; padding: 6px 10px; border-radius: 8px; border: 0; background: none; color: var(--texte); text-align: left; white-space: normal;
+}
+.lune-bulle .planete-lieu-resultats button:hover { background: var(--accent-doux); }
+.planete-lieu-resultats small { color: var(--texte-2); font-size: 11.5px; }
 .lune-bulle-missions { color: var(--texte-2); font-size: 12px; }
 .lune-bulle-missions strong { color: var(--texte); font-size: 12px; }
 /* Bande « Dans l'espace » : astres sur fond d'espace */
