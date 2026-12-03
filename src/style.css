@@ -4184,6 +4184,10 @@ body.sur-la-lune .lune-visite .lune-visite-panneau.bf { display: grid !important
 .jeux-choix-surface button { display: grid; justify-items: center; gap: 4px; }
 .jeux-choix-surface.rang { grid-template-columns: minmax(0, 1fr); }
 /* Résumé de Surface à cinq : silhouettes côte à côte à la même échelle (3 décembre 2026) */
+.jeux-revue-fin { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--bord); }
+.jeux-revue-fin strong { font-size: 26px; line-height: 1; }
+.jeux-revue-fin strong small { color: var(--texte-2); font-size: 15px; font-weight: 600; }
+.jeux-revue-fin .jeux-rejouer { flex: 1; max-width: 220px; }
 .jeux-surface-echelle { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; align-items: start; margin-top: 4px; }
 .jeux-surface-echelle figure { display: grid; gap: 4px; margin: 0; min-width: 0; }
 .jeux-surface-echelle figure[data-code] { padding: 4px 2px; border: 1px solid transparent; border-radius: 10px; cursor: pointer; }

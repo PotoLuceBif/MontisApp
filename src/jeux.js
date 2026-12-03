@@ -2733,8 +2733,12 @@ export function creerJeux(map, { fermerMenu = () => {}, ouvrirMenu = () => {} } 
         else globe.allerA(code);
       }
       jeu.meta.textContent = t('jeux.erreur-n', { n: p.indiceRevue + 1, total: n });
+      // Surface arrive en fin de partie sur cette revue : le score et Recommencer y sont aussi, pour enchaîner
+      const finSurface = p.reglage.mode === 'surface' && p.fin && p.resultat;
       jeu.corps.innerHTML = `
         <div class="jeux-revue">
+          ${finSurface ? `<div class="jeux-revue-fin"><strong>${p.resultat.bonnes}<small> / ${p.resultat.total}</small></strong>
+            <button type="button" class="jeux-rejouer principal">${ICONE_RECOMMENCER}${t('jeux.recommencer')}</button></div>` : ''}
           ${tete}
           <dl class="jeux-revue-lignes">${lignes}</dl>
           <div class="jeux-fiche-nav" ${n === 1 ? 'hidden' : ''}>
@@ -2794,6 +2798,7 @@ export function creerJeux(map, { fermerMenu = () => {}, ouvrirMenu = () => {} } 
         this.ficheDepuisPartie(codes, 0, ici);
       });
       $('.jeux-rejouer-erreurs', jeu.corps).addEventListener('click', () => this.rejouerErreurs());
+      $('.jeux-revue .jeux-rejouer', jeu.corps)?.addEventListener('click', () => this.recommencer());
       $('.jeux-autre', jeu.corps).addEventListener('click', () => {
         this.restaurerGlobe();
         this.ecranFin();
