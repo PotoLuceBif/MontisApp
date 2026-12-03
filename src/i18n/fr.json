@@ -121,7 +121,7 @@
   "jeux.court-surface": "Le plus grand ?",
   "jeux.court-surface-rang": "Du plus petit au plus grand",
   "jeux.surface-rang-aide": "Touche les pays dans l’ordre ; retouche un pays pour le retirer.",
-  "jeux.surface-meme-echelle": "Tous à la même échelle.",
+  "jeux.surface-meme-echelle": "Tous à la même échelle. Touche un pays pour le poser sur le plus grand.",
   "jeux.surface-ton-rang": "Toi : {n}",
   "jeux.surface-pas-range": "Pas rangé",
   "jeux.surface-juste": "Bien vu : {grand} a {fois} fois la surface de {petit}.",

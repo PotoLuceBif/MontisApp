@@ -1495,15 +1495,38 @@ export function creerJeux(map, { fermerMenu = () => {}, ouvrirMenu = () => {} } 
     const parties = ordre.map((c) => partiesPrincipales(c, donnees.geometries.get(c)));
     const cote = Math.max(...parties.map((p) => dessinSilhouette(p).cote));
     const { nom } = lesNoms();
-    return `<div class="jeux-surface-echelle" role="list">${ordre.map((c, i) => {
+    const grand = ordre.at(-1);
+    return `<div class="jeux-surface-echelle" role="list" data-grand="${grand}">${ordre.map((c, i) => {
       const s = dessinSilhouette(parties[i], { cote });
       const place = reponse.indexOf(c);
       const juste = place === i;
       const ton = juste ? '' : `<em>${place < 0 ? t('jeux.surface-pas-range') : t('jeux.surface-ton-rang', { n: place + 1 })}</em>`;
-      return `<figure role="listitem" class="${juste ? 'juste' : 'faux'}"><svg viewBox="${s.vue}" aria-hidden="true"><path d="${s.chemin}"/></svg>
+      // Un appui sur un plus petit le pose sur le plus grand, sur le globe (un, plusieurs ou tous) ; retouché, il s'en va
+      const posable = c !== grand ? ` data-code="${c}" role="button" tabindex="0" aria-pressed="false"` : ' role="listitem"';
+      return `<figure${posable} class="${juste ? 'juste' : 'faux'}"><svg viewBox="${s.vue}" aria-hidden="true"><path d="${s.chemin}"/></svg>
         <figcaption><b>${i + 1}</b><span>${nom(c)}</span><small>${formatSuperficie(superficie(c))}</small>${ton}</figcaption></figure>`;
     }).join('')}</div><p class="note jeux-surface-echelle-note">${t('jeux.surface-meme-echelle')}</p>`;
   };
+
+  function poserSurLeGrand(figure) {
+    const echelle = figure.closest('.jeux-surface-echelle');
+    const grand = echelle.dataset.grand;
+    figure.setAttribute('aria-pressed', String(figure.getAttribute('aria-pressed') !== 'true'));
+    const poses = [...echelle.querySelectorAll('figure[aria-pressed="true"]')].map((f) => f.dataset.code);
+    globe.superposer(poses, grand);
+    globe.allerA(grand, 5);
+  }
+  document.addEventListener('click', (event) => {
+    const figure = event.target.closest?.('.jeux-surface-echelle figure[data-code]');
+    if (figure) poserSurLeGrand(figure);
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    const figure = event.target.closest?.('.jeux-surface-echelle figure[data-code]');
+    if (!figure) return;
+    event.preventDefault();
+    poserSurLeGrand(figure);
+  });
 
   function construireQuestions(reglage) {
     const { mode, zone, sens, longueur } = reglage;
