@@ -69,6 +69,23 @@ Relecture « en débutant » de 22 écrans principaux (accueil, présentation, o
 
 Au doigt seulement (`pointer: coarse`), sans rien changer à l'œil : lignes à case (toute la ligne cochait déjà, toutes les cases sont dans leur étiquette, mais une ligne sans sous-titre ne faisait que 27 px) élargies de 8 px en haut et en bas ; curseurs natifs passés de 16 à 44 px de haut, marges négatives pour garder la mise en page ; liens dans les textes (« EAWS », « FFVL ») élargis d'une zone invisible. Restent : texte agrandi par le téléphone et vrai lecteur d'écran, sur appareil.
 
+## B.5 Recette (4 décembre 2026, branche recette-beta)
+
+Série complète : 338 écrans × 2 formats (676 captures), **aucune erreur JavaScript** ; textes restés en français : faux positifs connus (noms propres, bulletins, pays d'une partie, crédits). 10 écrans en échec, tous passagers (relief et services injoignables pendant la série) ou dus aux sorties personnelles absentes de la copie de travail (`traces-exemple`) ; relancés, ils passent. Trouvé et corrigé : la photo d'une planète manquait dans sa bulle sur un appareil lent ; une série de captures s'arrêtait au premier écran en échec (il est maintenant noté et la série continue).
+
+Mesures (`npm run mesures -- beta`, 4G lente simulée), comparées au lot 0.8 (24 novembre) :
+
+| | 24 novembre | 4 décembre |
+|---|---|---|
+| Première visite : interface utilisable | 5,6 s | 5,9 s |
+| Première visite : carte complète | 16,9 s | 17,8 s (tuiles du vrai réseau, ± 2 s) |
+| Code de Montis avant l'interface | 455 Ko | 483 Ko (+6 % : planètes, Horizon, jeux, sortie libre) |
+| Seconde visite : interface | 1,43 s | 1,96 s |
+| Mémoire au démarrage | 8,0 Mo | 8,2 Mo |
+| Glissé 2D / avec pentes, ombre et vent / 3D | 32 / 26 / 25 images/s | 28 / 21 / 22 images/s |
+
+Léger recul, dans la marge pour la première visite ; la seconde visite (+0,5 s) et la fluidité avec couches (−5 images/s) sont à surveiller après la beta (piste : ce que le code de démarrage a gagné depuis le 0.8).
+
 ## Écartés (faux positifs)
 
 Noms propres et textes des services officiels (bulletins, FFVL) restés en français ; changement de langue pendant une boîte de dialogue ou une partie de jeu (impossible : Paramètres n'est pas atteignable) ; « Calcul… » de l'eau sur réseau lent (jusqu'à 40 s, quatre serveurs Overpass, puis message et Réessayer) ; Horizon sur réseau lent (plus de 40 s de chargement, normal à 4 s par requête).

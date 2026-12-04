@@ -898,9 +898,9 @@ const ECRANS = [
   { nom: 'espace-jupiter', actions: [(p) => p.evaluate(() => window.map.jumpTo({ center: [6.87, 45.92], zoom: 10 })), clic('#onglet-explorer'), attendre('#bande-explorer:not([hidden])'), clic('#bande-explorer .bande-carte[data-carte="globe"]'), attendre('#bande-espace canvas'), (p) => p.waitForTimeout(3500), clic('#bande-espace .bande-carte[data-carte="jupiter"]'), attendre('.lune-bulle:not([hidden]) .lune-bulle-verifier:not([hidden])'), (p) => p.waitForTimeout(800)] },
   { nom: 'espace-andromede', actions: [(p) => p.evaluate(() => window.map.jumpTo({ center: [6.87, 45.92], zoom: 10 })), clic('#onglet-explorer'), attendre('#bande-explorer:not([hidden])'), clic('#bande-explorer .bande-carte[data-carte="globe"]'), attendre('#bande-espace canvas'), (p) => p.waitForTimeout(3500), clic('#bande-espace .bande-carte[data-carte="m31"]'), attendre('.lune-bulle:not([hidden])'), (p) => p.waitForTimeout(800)] },
   { nom: 'globe-planetes', actions: [cadrerPlanetes, (p) => p.waitForTimeout(1500)] },
-  { nom: 'globe-planete-bulle', actions: [(p) => p.evaluate(() => window.dispatchEvent(new CustomEvent('montis:montrer-planete', { detail: { id: 'saturne' } }))), attendre('.lune-bulle:not([hidden]) .lune-bulle-planete canvas'), (p) => p.waitForTimeout(800)] },
-  { nom: 'globe-planete-verifier', actions: [(p) => p.evaluate(() => window.dispatchEvent(new CustomEvent('montis:montrer-planete', { detail: { id: 'jupiter' } }))), attendre('.lune-bulle:not([hidden]) .lune-bulle-planete canvas'), clic('.lune-bulle-verifier'), attendre('.planete-lieu-recherche input'), (p) => p.fill('.planete-lieu-recherche input', 'Besan'), (p) => p.waitForTimeout(2500)] },
-  { nom: 'globe-planete-depuis', actions: [(p) => p.evaluate(() => window.dispatchEvent(new CustomEvent('montis:montrer-planete', { detail: { id: 'jupiter' } }))), attendre('.lune-bulle:not([hidden]) .lune-bulle-planete canvas'), clic('.lune-bulle-verifier'), attendre('.planete-lieu-recherche input'), (p) => p.fill('.planete-lieu-recherche input', 'Besançon'), attendre('.planete-lieu-resultats button'), clic('.planete-lieu-resultats button'), attendre('.lune-bulle-soir:not(:empty)'), (p) => p.waitForTimeout(800)] },
+  { nom: 'globe-planete-bulle', actions: [(p) => p.evaluate(() => window.dispatchEvent(new CustomEvent('montis:montrer-planete', { detail: { id: 'saturne' } }))), (p) => attendreSur(p, () => document.querySelector('.lune-bulle:not([hidden]) .lune-bulle-planete canvas'), null, 30000), (p) => p.waitForTimeout(800)] },
+  { nom: 'globe-planete-verifier', actions: [(p) => p.evaluate(() => window.dispatchEvent(new CustomEvent('montis:montrer-planete', { detail: { id: 'jupiter' } }))), (p) => attendreSur(p, () => document.querySelector('.lune-bulle:not([hidden]) .lune-bulle-planete canvas'), null, 30000), clic('.lune-bulle-verifier'), attendre('.planete-lieu-recherche input'), (p) => p.fill('.planete-lieu-recherche input', 'Besan'), (p) => p.waitForTimeout(2500)] },
+  { nom: 'globe-planete-depuis', actions: [(p) => p.evaluate(() => window.dispatchEvent(new CustomEvent('montis:montrer-planete', { detail: { id: 'jupiter' } }))), (p) => attendreSur(p, () => document.querySelector('.lune-bulle:not([hidden]) .lune-bulle-planete canvas'), null, 30000), clic('.lune-bulle-verifier'), attendre('.planete-lieu-recherche input'), (p) => p.fill('.planete-lieu-recherche input', 'Besançon'), attendre('.planete-lieu-resultats button'), clic('.planete-lieu-resultats button'), attendre('.lune-bulle-soir:not(:empty)'), (p) => p.waitForTimeout(800)] },
   // Le soleil du ciel touché au dézoom : bulle Informations seule
   {
     nom: 'globe-soleil-bulle',
@@ -1110,6 +1110,22 @@ const ECRANS = [
       },
       module('vent'),
       (page) => page.waitForTimeout(4000),
+    ],
+  },
+  // Fiche réduite pendant la visite, ombre allumée : la carte dégagée pour étudier l'ombre (3 décembre 2026)
+  {
+    nom: 'visite-ombres-reduite',
+    actions: [
+      module('ski'),
+      async (page) => {
+        await page.fill('.ski .rando-champ', 'Chamonix');
+        await page.waitForTimeout(1500);
+        await page.press('.ski .rando-champ', 'Enter');
+        await page.waitForTimeout(6000);
+      },
+      clicVisible('.visite-option-ombres'),
+      clicVisible('#ski-fiche .rando-fiche-reduire:not(.ski-fiche-chercher):not(.ski-fiche-favori)'),
+      (page) => page.waitForTimeout(5000),
     ],
   },
   // Ombre du soleil pendant une visite de station
@@ -1349,9 +1365,23 @@ async function main() {
 
         await page.goto(`${adresse}${ecran.lien ?? ''}`, { waitUntil: 'load' });
         await page.waitForTimeout(ATTENTE_CHARGEMENT);
-        for (const action of ecran.actions) {
-          await action(page);
-          await page.waitForTimeout(600);
+        // Un écran qui échoue est noté (capture de l'état atteint) et la série continue : avant, une seule attente
+        // dépassée arrêtait une série de deux heures
+        let echec = null;
+        try {
+          for (const action of ecran.actions) {
+            await action(page);
+            await page.waitForTimeout(600);
+          }
+        } catch (erreur) {
+          echec = erreur.message.split(String.fromCharCode(10))[0];
+        }
+        if (echec) {
+          await page.screenshot({ path: `${DOSSIER}/${format}-${ecran.nom}.png` }).catch(() => {});
+          rapport.push(`${format}-${ecran.nom}`, `  ÉCHEC ${echec}`);
+          console.log(`${format}-${ecran.nom} : ÉCHEC ${echec}`);
+          await contexte.close();
+          continue;
         }
         await page.waitForTimeout(ecran.actions.length ? 2500 : 0);
         await page.screenshot({ path: `${DOSSIER}/${format}-${ecran.nom}.png` });

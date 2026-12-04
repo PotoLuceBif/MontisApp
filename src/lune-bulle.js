@@ -72,16 +72,26 @@ export function initBulleLune(map, ciel) {
     remplirChiffres(id);
     // Photo de la planète : Saturne plus grande, ses anneaux prennent la largeur (le disque n'en fait que 42 %)
     const taille = id === 'saturne' ? 132 : 88;
-    const source = ciel?.imagePlanete(id, taille);
     imagePlanete.replaceChildren();
-    if (source) {
+    // Images pas encore chargées (première ouverture, téléphone lent) : la photo arrive dès qu'elles sont là ; avant,
+    // la bulle restait sans photo
+    let essais = 0;
+    const poserPhoto = () => {
+      // La bulle s'affiche juste après ce premier essai : refermée ensuite, on arrête
+      if (astre !== `planete:${id}` || (essais > 0 && bulle.hidden)) return;
+      const source = ciel?.imagePlanete(id, taille);
+      if (!source) {
+        if ((essais += 1) < 40) setTimeout(poserPhoto, 250);
+        return;
+      }
       const toile = document.createElement('canvas');
       toile.width = source.width;
       toile.height = source.height;
       toile.style.width = toile.style.height = `${taille}px`;
       toile.getContext('2d').drawImage(source, 0, 0);
-      imagePlanete.append(toile);
-    }
+      imagePlanete.replaceChildren(toile);
+    };
+    poserPhoto();
   }
   // Chiffres de la planète, ses missions et ses heures de visibilité cette nuit (Espace, lot 1, 2 décembre 2026)
   const heureCourte = (date) => `${date.getHours()}h${String(date.getMinutes()).padStart(2, '0')}`;
@@ -236,12 +246,13 @@ export function initBulleLune(map, ciel) {
     map.flyTo({ center: [vue.lng, vue.lat], zoom: Math.min(map.getZoom(), 1.4), bearing: 0, pitch: 0, duration: 3000, essential: true });
     map.once('moveend', (event) => {
       if (event.originalEvent) return;
-      // Le ciel se redessine aux images suivantes (lentes sur un petit téléphone) : on le guette deux secondes
+      // Le ciel se redessine aux images suivantes (lentes sur un petit téléphone) : on le guette six secondes (deux ne
+      // suffisaient pas à un appareil lent, ni au Chromium sans écran des captures)
       let essais = 0;
       const chercher = () => {
         const ecran = pointAstre(astre);
         if (ecran) ouvrir(ecran.x, ecran.y, astre, astre.startsWith('planete:') ? ciel.planeteEn(ecran.x, ecran.y, 0) : null);
-        else if ((essais += 1) < 10) setTimeout(chercher, 200);
+        else if ((essais += 1) < 30) setTimeout(chercher, 200);
       };
       setTimeout(chercher, 250);
     });

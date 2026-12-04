@@ -3285,6 +3285,29 @@ body:has(#menu-tiroir.ouvert) .hl-pastille { visibility: hidden; }
 :is(#ski-fiche, #bikepark-fiche).fiche-reduite > :not(.rando-entete, .ski-visite-calques) { display: none; }
 :is(#ski-fiche, #bikepark-fiche).fiche-reduite .rando-sous { display: none; }
 :is(#ski-fiche, #bikepark-fiche).fiche-reduite .rando-nom { overflow: hidden; font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
+/* Visite, fiche réduite : basse pour étudier l'ombre, sans rien tasser (demandes du propriétaire du 3 décembre 2026).
+   Couches et « Quitter » en ronds à icône (nom en bulle et pour les lecteurs d'écran), fond Blanc · Satellite et heures
+   de lever et coucher cachés (fiche dépliée, ils restent ; la piste orange montre le jour), heure et « Maintenant »
+   sur une ligne */
+.ski-visite-quitter { display: inline-flex; align-items: center; gap: 6px; }
+.ski-visite-quitter svg { display: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+:is(#ski-fiche, #bikepark-fiche).fiche-reduite .rando-entete { flex-wrap: nowrap; gap: 8px; }
+:is(#ski-fiche, #bikepark-fiche).fiche-reduite :is(.rando-badge, .rando-titres) { order: -2; }
+:is(#ski-fiche, #bikepark-fiche).fiche-reduite .rando-titres { flex: 1; min-width: 0; }
+:is(#ski-fiche, #bikepark-fiche).fiche-reduite .ski-visite-quitter { order: -1; justify-content: center; width: 36px; height: 36px; gap: 0; padding: 0; border-radius: 50%; }
+:is(#ski-fiche, #bikepark-fiche).fiche-reduite .ski-visite-quitter svg { display: block; }
+:is(#ski-fiche, #bikepark-fiche).fiche-reduite .ski-visite-quitter span { display: none; }
+:is(#ski-fiche, #bikepark-fiche).fiche-reduite .ski-visite-calques { display: flex; flex-wrap: wrap; gap: 10px 8px; }
+:is(#ski-fiche, #bikepark-fiche).fiche-reduite .ski-visite-calque { justify-content: center; width: 42px; height: 42px; min-height: 42px; gap: 0; padding: 0; border-radius: 12px; font-size: 0; }
+:is(#ski-fiche, #bikepark-fiche).fiche-reduite .ski-visite-calque.visite-recentrer { flex: 0 0 42px; margin-left: auto; border-radius: 12px; }
+:is(#ski-fiche, #bikepark-fiche).fiche-reduite .ski-visite-calque svg { width: 20px; height: 20px; }
+:is(#ski-fiche, #bikepark-fiche).fiche-reduite .ski-visite-calques > :not(.ski-visite-calque) { flex-basis: 100%; }
+:is(#ski-fiche, #bikepark-fiche).fiche-reduite .visite-fonds { display: none; }
+:is(#ski-fiche, #bikepark-fiche).fiche-reduite .ombres-heure { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px 10px; }
+:is(#ski-fiche, #bikepark-fiche).fiche-reduite .ombres-heure > :not(.relief-entete, .ombres-reperes) { grid-column: 1 / -1; }
+:is(#ski-fiche, #bikepark-fiche).fiche-reduite .ombres-heure > .relief-entete { grid-row: 1; grid-column: 1; margin: 0; }
+:is(#ski-fiche, #bikepark-fiche).fiche-reduite .ombres-heure > .ombres-reperes { display: block; grid-row: 1; grid-column: 2; margin: 0; }
+:is(#ski-fiche, #bikepark-fiche).fiche-reduite .ombres-reperes > :not(.ombres-maintenant) { display: none; }
 .ski-visiter {
   display: inline-flex;
   align-items: center;
