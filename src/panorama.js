@@ -19,6 +19,7 @@ import {
   angleApparent, champHorizontal, choisirDepart, choisirEtiquettes, cretesCap, leverCoucherReels, profilHorizon, trajetAstre, directionCamera, ecartCap, estVisible,
   importanceSommet, pointA, pointCardinal, projeter, relierCretes, declinaisonMagnetique, roulisCamera, lisserCap, directionVers, surelevation3D, angleMaxRelief,
 } from './panorama-calcul.js';
+import { calerHorizon, carteBords, partieVisible } from './horizon-calage.js';
 import { COUCHES_BATIMENTS } from './style-montis.js';
 
 const HAUTEUR_YEUX = 2; // m au-dessus du relief
@@ -198,6 +199,7 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m12 6 2.5 6h-5L12 6Z" class="plein"/><path d="m12 18-2.5-6h5L12 18Z"/></svg>
           <span></span>
         </button>
+        <button type="button" class="pano-calage" hidden data-etat="recherche"><i aria-hidden="true"></i><span></span></button>
         <button type="button" class="pano-recalage" hidden>
           <span></span>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4"/></svg>
@@ -222,6 +224,9 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
   const lieuTexte = $('.pano-lieu');
   const boutonBoussole = $('.pano-boussole');
   const boutonRecalage = $('.pano-recalage');
+  const boutonCalage = $('.pano-calage');
+  // Pendant que le calage automatique travaille, « Recalé de +5° » ferait doublon : caché
+  let recalageMasque = false;
   const bande = $('.pano-regle-bande');
   const capTexte = $('.pano-cap-valeur');
   // Règle des caps : trois tours (−360° à 720°), pour glisser sans à-coup au passage du nord
@@ -404,7 +409,7 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
 
   function majRecalage() {
     ecrire('panorama-recalage', Math.round(recalage.cap * 10) / 10);
-    const visible = suivreBoussole && (Math.abs(recalage.cap) >= 0.5 || Math.abs(recalage.inclinaison) >= 0.5);
+    const visible = suivreBoussole && !recalageMasque && (Math.abs(recalage.cap) >= 0.5 || Math.abs(recalage.inclinaison) >= 0.5);
     boutonRecalage.hidden = !visible;
     if (visible) {
       const d = Math.round(recalage.cap);
@@ -458,6 +463,8 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
     if (suivreBoussole) {
       recalage = { cap: ecartCap(recalage.cap + dCap, 0), inclinaison: borner(recalage.inclinaison + dIncl, -30, 30) };
       majRecalage();
+      // Le geste reprend la main : le calage automatique attend qu'on le relance (sinon il défaisait le geste)
+      if (mode === 'camera' && calageAuto) majCalage('main');
     } else {
       libre = { cap: (libre.cap + dCap + 360) % 360, inclinaison: borner(libre.inclinaison + dIncl, INCLINAISON_MIN, inclinaisonMax) };
     }
@@ -606,6 +613,7 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
     const tourner = Math.abs(roulis) > 0.3 ? `rotate(${roulis.toFixed(2)}deg)` : '';
     traits.style.transform = tourner;
     calqueEtiquettes.style.transform = tourner;
+    suivreCalage(vue, roulis);
     const courbure = mode === 'camera'; // la 3D de MapLibre est plate
     traits.setAttribute('viewBox', `0 0 ${largeur} ${hauteur}`);
 
@@ -652,6 +660,103 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
       e.trait.style.display = 'none';
       e.point.style.display = 'none';
     });
+  }
+
+  // ---------- Recalage automatique sur l'image (H.1, 3 décembre 2026) ----------
+  // Toutes les 0,9 s, téléphone à peu près immobile, l'image de la caméra est réduite (160 px de large, telle qu'on la
+  // voit à l'écran, 4 px par degré au moins) et la crête calculée y est calée (`calerHorizon`) : le décalage trouvé corrige le recalage, aux
+  // deux tiers à chaque fois pour ne pas sauter. États : recherche, calé, inclinaison seule (crête trop plate pour le
+  // cap), boussole seule (rien de net dans l'image), à la main (geste), arrêté. Le bouton relance ou arrête.
+  let calageAuto = lire('panorama-calage-auto', true) !== false;
+  const calage = { etat: 'recherche', derniere: 0, echecs: 0, capVu: null, manuel: false };
+  const imageCalage = document.createElement('canvas');
+  let profilCalage = null;
+  function majCalage(etat) {
+    calage.manuel = etat === 'main';
+    const masque = !boutonCalage.hidden && !['main', 'arret', 'boussole'].includes(etat);
+    if (masque !== recalageMasque) {
+      recalageMasque = masque;
+      majRecalage();
+    }
+    if (calage.etat === etat) return;
+    calage.etat = etat;
+    boutonCalage.dataset.etat = etat;
+    poser(boutonCalage.querySelector('span'), `panorama.calage-${etat}`);
+    poserAttribut(boutonCalage, 'aria-label', etat === 'arret' || etat === 'main' ? 'panorama.calage-relancer' : 'panorama.calage-arreter');
+  }
+  majCalage(calageAuto ? 'recherche' : 'arret');
+  boutonCalage.addEventListener('click', () => {
+    calageAuto = calage.etat === 'arret' || calage.etat === 'main';
+    ecrire('panorama-calage-auto', calageAuto);
+    calage.echecs = 0;
+    calage.derniere = 0;
+    majCalage(calageAuto ? 'recherche' : 'arret');
+  });
+  function suivreCalage(vue, roulis) {
+    const possible = mode === 'camera' && suivreBoussole && Boolean(capteur) && !ciel;
+    if (boutonCalage.hidden === possible) {
+      boutonCalage.hidden = !possible;
+      majCalage(calage.etat === 'main' ? 'main' : calageAuto ? 'recherche' : 'arret');
+    }
+    if (!possible || !calageAuto || calage.manuel || pointeurs.size) return;
+    const maintenant = performance.now();
+    if (maintenant - calage.derniere < 900) return;
+    const ligne = cretes.find((l) => l.horizon);
+    if (!ligne || !observateur || !video.videoWidth || video.readyState < 2) return;
+    calage.derniere = maintenant;
+    // Téléphone qui tourne : l'image et la boussole ne sont pas du même instant, on attend qu'il se pose
+    const bouge = calage.capVu !== null && Math.abs(ecartCap(capteur.cap, calage.capVu)) > 2;
+    calage.capVu = capteur.cap;
+    if (bouge) return;
+    if (profilCalage?.ligne !== ligne) profilCalage = { ligne, profil: profilHorizon(ligne.points, observateur) };
+    // Au moins 4 px par degré, sinon une crête décalée de quelques degrés ressemble à la vraie (écran large)
+    const L = Math.round(Math.min(320, Math.max(160, champHorizontal(vue.champ, vue.largeur, vue.hauteur) * 4)));
+    const H = Math.max(40, Math.round((L * vue.hauteur) / vue.largeur));
+    if (imageCalage.width !== L || imageCalage.height !== H) {
+      imageCalage.width = L;
+      imageCalage.height = H;
+    }
+    const g = imageCalage.getContext('2d', { willReadFrequently: true });
+    const { sx, sy, sl, sh } = partieVisible(video.videoWidth, video.videoHeight, vue.largeur, vue.hauteur);
+    let pixels;
+    try {
+      g.drawImage(video, sx, sy, sl, sh, 0, 0, L, H);
+      pixels = g.getImageData(0, 0, L, H).data;
+    } catch {
+      return;
+    }
+    const k = L / vue.largeur;
+    const r = calerHorizon(carteBords(pixels, L, H), L, H, profilCalage.profil, {
+      cap: vue.cap, inclinaison: vue.inclinaison, champ: vue.champ, largeur: L, hauteur: H, centreY: vue.centreY * k,
+    }, { roulis });
+    calage.resultat = r;
+    if (!r?.fiable) {
+      calage.echecs += 1;
+      if (calage.echecs >= 3) majCalage('boussole');
+      return;
+    }
+    calage.echecs = 0;
+    const dCap = r.capFiable ? r.cap : 0;
+    recalage = {
+      cap: ecartCap(recalage.cap + dCap * 0.7, 0),
+      inclinaison: borner(recalage.inclinaison + r.inclinaison * 0.7, -30, 30),
+    };
+    majRecalage();
+    const pose = Math.abs(dCap) < 0.6 && Math.abs(r.inclinaison) < 0.6;
+    majCalage(!pose ? 'recherche' : r.capFiable ? 'cale' : 'inclinaison');
+  }
+
+  // Captures : une caméra simulée filme la crête au vrai cap, la boussole simulée se trompe ; le calage doit le voir
+  if (import.meta.env.DEV) {
+    window.horizonMontis = {
+      etat: () => {
+        const ligne = cretes.find((l) => l.horizon);
+        return {
+          capteur, recalage, calage: calage.etat, resultat: calage.resultat, champ: champActuel(), largeur: racine.clientWidth, hauteur: racine.clientHeight,
+          profil: ligne && observateur ? profilHorizon(ligne.points, observateur) : null,
+        };
+      },
+    };
   }
 
   // ---------- Caméra ----------
@@ -1157,6 +1262,7 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
     boutonRecalage.addEventListener('click', () => {
       recalage = { cap: 0, inclinaison: 0 };
       majRecalage();
+      if (calage.etat === 'main') majCalage(calageAuto ? 'recherche' : 'arret');
     });
     window.addEventListener('keydown', surTouche);
 
