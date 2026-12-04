@@ -2786,6 +2786,8 @@ body:has(#menu-tiroir.ouvert) .visite-retour { display: none; }
 .dialogue-boutons .para-bouton { min-height: 42px; font-size: 13px; }
 /* ===== Carte de pression (lot 4.6) ===== */
 .pression { display: grid; min-width: 0; gap: 12px; }
+.pression[hidden], .radar-panneau[hidden] { display: none; }
+.cartes-meteo { display: grid; min-width: 0; gap: 12px; }
 .pression-legende { display: grid; gap: 6px; }
 .pression .vent-temps-heure { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .pression-lecture-bouton {
@@ -5125,7 +5127,7 @@ body.bande-ouverte .maplibregl-ctrl-bottom-right { margin-bottom: 76px; }
 
 /* Météo : Météo locale, Radar et Vent en tuiles côte à côte, comme les activités ; chaque contenu ouvert dessous */
 /* Une colonne par tuile (les tuiles sont toutes sur la première ligne) : sinon le contenu ouvert ne couvre pas toute la largeur */
-#menu-vue-meteo { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; align-items: start; }
+#menu-vue-meteo { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; align-items: start; }
 #menu-vue-meteo > :not(.menu-module) { grid-column: 1 / -1; }
 #menu-vue-meteo > .menu-vue-entete { display: none; }
 #menu-vue-meteo .menu-module { display: contents; }

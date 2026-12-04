@@ -132,7 +132,7 @@ export function creerRadarPluie(map) {
       return image ? t('radar.court-heure', { heure: formaterHeure(image.time) }) : t('radar.court');
     },
     legende: () => MINI_PLUIE,
-    onOuvrir: () => window.dispatchEvent(new CustomEvent('montis:ouvrir-module', { detail: { categorie: 'meteo', module: 'radar' } })),
+    onOuvrir: () => window.dispatchEvent(new CustomEvent('montis:ouvrir-module', { detail: { categorie: 'meteo', module: 'radar', section: 'pluie' } })),
     onRetirer: () => fermeture?.(),
   });
   // Rien sur la carte avec MétéoSuisse (lien vers son site) : pas de pastille

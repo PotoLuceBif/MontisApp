@@ -380,13 +380,11 @@ export function initMenu(map) {
         differer({ id: 'meteo-locale', labelCle: 'meteo.titre', icone: 'meteo' }, () =>
           import('./meteo.js').then((m) => m.creerConditionsLocales(map))
         ),
-        differer({ id: 'radar', labelCle: 'radar.titre', icone: 'radar', reseauRequis: true }, () =>
-          import('./meteo.js').then((m) => m.creerRadarPluie(map))
+        // Radar de pluie et carte de pression dans la même tuile, en deux onglets
+        differer({ id: 'radar', labelCle: 'cartes.titre', icone: 'radar', reseauRequis: true }, () =>
+          import('./cartes-meteo.js').then((m) => m.creerCartesMeteo(map))
         ),
         vent,
-        differer({ id: 'pression', labelCle: 'pression.titre', icone: 'pression', reseauRequis: true }, () =>
-          import('./pression.js').then((m) => m.creerPression(map))
-        ),
         differer({ id: 'webcams', labelCle: 'webcams.titre', icone: 'webcam', reseauRequis: true }, () =>
           import('./webcams.js').then((m) => m.creerWebcams(map))
         ),
@@ -955,7 +953,6 @@ export function initMenu(map) {
     carteModule('meteo', 'meteo-locale', icone('meteo'), 'bande.meteo-locale'),
     carteModule('meteo', 'radar', icone('radar'), 'bande.radar'),
     carteModule('meteo', 'vent', icone('vent'), 'bande.vent'),
-    carteModule('meteo', 'pression', icone('pression'), 'bande.pression'),
     carteModule('meteo', 'webcams', icone('webcam'), 'bande.webcams'),
   ]);
   const trace = (id) => carteModule('traces', id, icone(id), `bande.${id}`, () => {

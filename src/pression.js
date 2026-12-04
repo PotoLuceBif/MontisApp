@@ -176,7 +176,7 @@ export function creerPression(map) {
     legende: MINI,
     // Utile surtout de loin (toute l'Europe, la Terre) : le mode espace ne l'éteint pas
     filtre: false,
-    onOuvrir: () => window.dispatchEvent(new CustomEvent('montis:ouvrir-module', { detail: { categorie: 'meteo', module: 'pression' } })),
+    onOuvrir: () => window.dispatchEvent(new CustomEvent('montis:ouvrir-module', { detail: { categorie: 'meteo', module: 'radar', section: 'pression' } })),
     onRetirer: () => fermeture?.(),
   });
 
