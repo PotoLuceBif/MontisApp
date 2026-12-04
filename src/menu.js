@@ -30,6 +30,7 @@ const ICONES_MENU = {
   ombre: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
   lune: '<path d="M20 14.6A8.2 8.2 0 1 1 9.4 4a6.5 6.5 0 0 0 10.6 10.6Z"/>',
   radar: '<path d="M12 12 20 5"/><path d="M5.6 18.4a9 9 0 1 1 12.8 0"/><path d="M8.4 15.6a5 5 0 1 1 7.2 0"/><circle cx="12" cy="12" r="1"/>',
+  pression: '<circle cx="12" cy="13" r="8.5"/><path d="m12 13 3.5-4"/><path d="M7.2 10.5l1 .6M12 6.5v1.2M16.8 10.5l-1 .6"/><path d="M9 18.5h6"/>',
   webcam: '<rect x="2.5" y="6.5" width="13.5" height="11" rx="2.5"/><path d="m16 11 5.5-3.2v8.4L16 13"/><circle cx="9.2" cy="12" r="2.6"/>',
   vent: '<path d="M3 8h12a3 3 0 1 0-3-3"/><path d="M2 12h16a3 3 0 1 1-3 3"/><path d="M4 16h6a3 3 0 1 1-3 3"/>',
   fond: '<path d="m12 3 8 4-8 4-8-4 8-4Z"/><path d="m4 12 8 4 8-4"/><path d="m4 17 8 4 8-4"/>',
@@ -383,6 +384,9 @@ export function initMenu(map) {
           import('./meteo.js').then((m) => m.creerRadarPluie(map))
         ),
         vent,
+        differer({ id: 'pression', labelCle: 'pression.titre', icone: 'pression', reseauRequis: true }, () =>
+          import('./pression.js').then((m) => m.creerPression(map))
+        ),
         differer({ id: 'webcams', labelCle: 'webcams.titre', icone: 'webcam', reseauRequis: true }, () =>
           import('./webcams.js').then((m) => m.creerWebcams(map))
         ),
@@ -951,6 +955,7 @@ export function initMenu(map) {
     carteModule('meteo', 'meteo-locale', icone('meteo'), 'bande.meteo-locale'),
     carteModule('meteo', 'radar', icone('radar'), 'bande.radar'),
     carteModule('meteo', 'vent', icone('vent'), 'bande.vent'),
+    carteModule('meteo', 'pression', icone('pression'), 'bande.pression'),
     carteModule('meteo', 'webcams', icone('webcam'), 'bande.webcams'),
   ]);
   const trace = (id) => carteModule('traces', id, icone(id), `bande.${id}`, () => {

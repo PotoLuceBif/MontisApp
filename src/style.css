@@ -2784,6 +2784,23 @@ body:has(#menu-tiroir.ouvert) .visite-retour { display: none; }
 }
 .dialogue-boutons { display: grid; gap: 8px; }
 .dialogue-boutons .para-bouton { min-height: 42px; font-size: 13px; }
+/* ===== Carte de pression (lot 4.6) ===== */
+.pression { display: grid; min-width: 0; gap: 12px; }
+.pression-legende { display: grid; gap: 6px; }
+.pression-legende-titre { color: var(--texte-2); font-size: 12px; font-weight: 600; }
+.pression-degrade { height: 12px; border-radius: 6px; }
+.pression-bornes { position: relative; height: 14px; color: var(--texte-2); font-size: 11px; font-variant-numeric: tabular-nums; }
+.pression-bornes span { position: absolute; transform: translateX(-50%); }
+.pression-bornes span:first-child { transform: none; }
+.pression-bornes span:last-child { transform: translateX(-100%); }
+.pression-cles { display: flex; flex-wrap: wrap; gap: 14px; color: var(--texte-2); font-size: 12px; }
+.pression-cles b { margin-right: 3px; font-size: 14px; }
+.pression-lecture { margin: 0; color: var(--texte); font-size: 12.5px; line-height: 1.45; }
+.pression-lecture:empty, .pression-statut:empty { display: none; }
+.pression-statut { margin: 0; color: var(--texte-2); font-size: 12px; }
+.pression-statut.erreur { color: #e05b67; }
+.mini-pression { display: inline-block; width: 22px; height: 8px; border-radius: 4px; }
+
 /* ===== Webcams (lot 4.4) ===== */
 .repere-seul.webcam-pin { pointer-events: auto; cursor: pointer; }
 .webcam-groupe { padding: 0; border: 0; background: none; cursor: pointer; }
@@ -5098,7 +5115,8 @@ body.bande-ouverte .maplibregl-ctrl-bottom-right { margin-bottom: 76px; }
 .meteo-locale .meteo-emplacement-aide { display: none; }
 
 /* Météo : Météo locale, Radar et Vent en tuiles côte à côte, comme les activités ; chaque contenu ouvert dessous */
-#menu-vue-meteo { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; align-items: start; }
+/* Une colonne par tuile (les tuiles sont toutes sur la première ligne) : sinon le contenu ouvert ne couvre pas toute la largeur */
+#menu-vue-meteo { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; align-items: start; }
 #menu-vue-meteo > :not(.menu-module) { grid-column: 1 / -1; }
 #menu-vue-meteo > .menu-vue-entete { display: none; }
 #menu-vue-meteo .menu-module { display: contents; }

@@ -576,6 +576,9 @@ const ECRANS = [
   { nom: 'meteo-vent-profil-haut', simuler: true, actions: [module('vent'), attendre('#vent-vue-profil-onglet'), clic('#vent-vue-profil-onglet'), attendre('.vent-profil-zone'), clic('.vent-profil-haut'), (p) => p.waitForTimeout(1500), defiler('.vent-profil-entete')] },
   { nom: 'meteo-vent-profil-heure', simuler: true, actions: [module('vent'), attendre('#vent-vue-profil-onglet'), clic('#vent-vue-profil-onglet'), attendre('.vent-profil-zone'), (p) => p.evaluate(() => { const zones = document.querySelectorAll('.vent-profil-zone'); zones[Math.min(7, zones.length - 1)].dispatchEvent(new MouseEvent('click', { bubbles: true })); }), (p) => p.waitForTimeout(1500), defiler('.vent-profil-grille')] },
   // Pastilles météo : le radar reste panneau Météo fermé ; le vent, panneau Carte ouvert par-dessus (téléphone)
+  // Carte de pression (lot 4.6) : l'Atlantique et l'Europe, panneau ouvert, puis la carte seule avec sa pastille
+  { nom: 'meteo-pression', actions: [vue({ center: [-10, 48], zoom: 2.8, bearing: 0, pitch: 0 }), module('pression'), attendre('.pression-lecture:not(:empty)'), (p) => p.waitForTimeout(12000)] },
+  { nom: 'meteo-pression-carte', actions: [vue({ center: [-10, 48], zoom: 2.8, bearing: 0, pitch: 0 }), module('pression'), attendre('.pression-lecture:not(:empty)'), clic('#outil-rapide-panneau-meteo .outil-rapide-fermer'), (p) => p.waitForTimeout(12000)] },
   // Webcams (lot 4.4) : pins et groupes autour de Chamonix, fiche d'une webcam, bloc de la fiche d'une station
   { nom: 'meteo-webcams', actions: [vue({ center: [6.87, 45.92], zoom: 11, bearing: 0, pitch: 0 }), module('webcams'), attendre('.webcam-pin'), (p) => p.waitForTimeout(3000)] },
   { nom: 'meteo-webcam-fiche', actions: [vue({ center: [6.87, 45.92], zoom: 11, bearing: 0, pitch: 0 }), module('webcams'), attendre('.webcam-pin'), (p) => p.waitForTimeout(1500), clicVisible('.webcam-pin'), attendre('.webcam-fiche'), (p) => p.waitForTimeout(2500)] },
