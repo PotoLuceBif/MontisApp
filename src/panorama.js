@@ -40,6 +40,16 @@ const PAS_CRETES = 0.5; // degrés entre deux rayons des lignes de crête
 // En 3D, la carte de MapLibre est fiable jusqu'à une douzaine de kilomètres ; au-delà, elle s'aplatit et s'efface. Les
 // crêtes plus lointaines sont dessinées par Montis en silhouettes, avec la courbure de la Terre (4 décembre 2026)
 const PROCHE_3D = 12000;
+// Ciel de la carte transparent pendant Horizon : le ciel (et les silhouettes lointaines) est peint derrière elle
+const CIEL_TRANSPARENT = {
+  'sky-color': 'rgba(0, 0, 0, 0)',
+  'horizon-color': 'rgba(0, 0, 0, 0)',
+  'fog-color': 'rgba(0, 0, 0, 0)',
+  'sky-horizon-blend': 0,
+  'horizon-fog-blend': 0,
+  'fog-ground-blend': 1,
+  'atmosphere-blend': 0,
+};
 const ABSENCE_BOUSSOLE = 1500; // ms sans mesure : pas de boussole
 const SVG = 'http://www.w3.org/2000/svg';
 
@@ -165,6 +175,7 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
     champ: map.getVerticalFieldOfView(),
     centreAuSol: map.getCenterClampedToGround(),
     marges: map.getPadding(),
+    ciel: etat.cielImpose,
   };
   const textesCaches = new Set();
   const inclinaisonMax = ciel ? INCLINAISON_MAX_CIEL : INCLINAISON_MAX;
@@ -174,7 +185,7 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
   racine.id = 'panorama';
   racine.innerHTML = `
     <video class="pano-video" playsinline muted autoplay hidden></video>
-    <svg class="pano-traits" aria-hidden="true"><g class="pano-silhouettes"></g><g class="pano-cretes"></g><g class="pano-astres"></g><g class="pano-reperes"></g></svg>
+    <svg class="pano-traits" aria-hidden="true"><g class="pano-cretes"></g><g class="pano-astres"></g><g class="pano-reperes"></g></svg>
     <div class="pano-etiquettes"></div>
     <header class="pano-entete">
       <button type="button" class="pano-fermer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
@@ -214,7 +225,13 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
   const video = $('.pano-video');
   const traits = $('.pano-traits');
   const calqueCretes = $('.pano-cretes');
-  const calqueSilhouettes = $('.pano-silhouettes');
+  // Silhouettes lointaines : derrière la carte 3D (entre le fond de #map et sa toile), le ciel de la carte rendu
+  // transparent. Le relief proche les cache donc là où il dépasse ; elles ne se voient que dans le ciel de la carte
+  const lointain = document.createElementNS(SVG, 'svg');
+  lointain.setAttribute('class', 'pano-lointain');
+  lointain.setAttribute('aria-hidden', 'true');
+  const calqueSilhouettes = document.createElementNS(SVG, 'g');
+  lointain.appendChild(calqueSilhouettes);
   const calqueReperes = $('.pano-reperes');
   const calqueAstres = $('.pano-astres');
   const calqueEtiquettes = $('.pano-etiquettes');
@@ -888,6 +905,9 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
   function dessinerSilhouettes(vue, demi, courbure) {
     calqueSilhouettes.style.display = courbure ? 'none' : '';
     if (courbure) return;
+    // Le ciel peint derrière la carte : son horizon suit le regard
+    const horizon = projeter(vue.cap, 0, vue);
+    if (horizon) lointain.style.setProperty('--pano-horizon', `${Math.round(horizon.y)}px`);
     const proche = (cap) => {
       const a = angleProche[Math.round((((cap % 360) + 360) % 360) / PAS_CRETES) % angleProche.length];
       return Number.isFinite(a) ? a : -2;
@@ -1278,6 +1298,9 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
     if (!etat.mode3D) etat.basculerMode();
     etat.exageration = 1;
     etat.majTerrain?.();
+    map.getContainer().insertBefore(lointain, map.getCanvasContainer());
+    etat.cielImpose = CIEL_TRANSPARENT;
+    etat.majCiel?.(true);
     map.setMaxPitch(90 + inclinaisonMax);
     map.setCenterClampedToGround(false);
     // Perspective centrée sur l'écran (une visite ou un panneau a pu poser une marge) ; la vue du ciel pose la sienne
@@ -1321,6 +1344,9 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
     textesCaches.forEach((id) => map.getLayer(id) && map.setLayoutProperty(id, 'visibility', 'visible'));
     textesCaches.clear();
 
+    lointain.remove();
+    etat.cielImpose = avant.ciel;
+    etat.majCiel?.(true);
     map.setVerticalFieldOfView(avant.champ);
     map.setCenterClampedToGround(avant.centreAuSol);
     map.setPadding(avant.marges);
