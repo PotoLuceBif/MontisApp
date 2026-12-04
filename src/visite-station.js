@@ -71,7 +71,8 @@ const ICONE_SOLEIL = '<svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12
 // Ombre du soleil pendant la visite : même mécanique que Carte › Relief (ombres.js)
 const COUCHE_OMBRE_SOLEIL = 'visite-ombre-soleil';
 const SOURCE_OMBRE_PORTEE = 'visite-ombre-portee';
-const ICONE_PENTES = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 19h18L6.5 5 3 19Z"/><path d="M11.5 19a7 7 0 0 0-1.4-4.2"/></svg>';
+// Triangle décalé vers le haut et la droite : son angle droit à gauche le faisait paraître décentré
+const ICONE_PENTES = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3.8 18h18L7.3 4 3.8 18Z"/><path d="M12.3 18a7 7 0 0 0-1.4-4.2"/></svg>';
 // Sous un fond en image, le décor dessiné ferait double emploi
 const COUCHES_DECOR = {
   satellite: ['visite-forets', 'visite-eau', 'visite-ombrage', 'visite-batiments', 'visite-routes'],
