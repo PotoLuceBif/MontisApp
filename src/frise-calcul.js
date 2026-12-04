@@ -83,3 +83,35 @@ export function directionMoyenne(directions) {
   const angle = ((Math.atan2(x, y) * 180) / Math.PI + 360) % 360;
   return angle > 360 - 1e-9 ? 0 : angle;
 }
+
+// Couleur d'une température (°C), pour la lire d'un coup d'œil (demande du propriétaire du 4 décembre 2026) : bleu
+// sous 0 °C, de plus en plus foncé quand il fait plus froid ; bleu clair jusqu'à 5 ; jaune de 5 à 15 ; orange de 15 à
+// 20 ; rouge au-dessus, plus sombre au-delà de 30. Fondu doux autour de chaque seuil. Rend « rgb(r, g, b) »
+const PALIERS_TEMPERATURE = [
+  [-20, [30, 58, 138]],
+  [-10, [37, 99, 235]],
+  [-0.5, [59, 130, 246]],
+  [0.5, [125, 211, 252]],
+  [4.5, [125, 211, 252]],
+  [5.5, [250, 204, 21]],
+  [14.5, [250, 204, 21]],
+  [15.5, [251, 146, 60]],
+  [19.5, [251, 146, 60]],
+  [20.5, [239, 68, 68]],
+  [30, [239, 68, 68]],
+  [38, [185, 28, 28]],
+];
+export function couleurTemperature(celsius) {
+  if (!Number.isFinite(celsius)) return null;
+  const p = PALIERS_TEMPERATURE;
+  if (celsius <= p[0][0]) return `rgb(${p[0][1].join(', ')})`;
+  for (let i = 1; i < p.length; i += 1) {
+    if (celsius <= p[i][0]) {
+      const [t0, c0] = p[i - 1];
+      const [t1, c1] = p[i];
+      const f = (celsius - t0) / (t1 - t0);
+      return `rgb(${c0.map((v, k) => Math.round(v + (c1[k] - v) * f)).join(', ')})`;
+    }
+  }
+  return `rgb(${p[p.length - 1][1].join(', ')})`;
+}

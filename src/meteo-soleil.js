@@ -14,7 +14,7 @@ import {
   nomDecalage,
   positionSoleil,
 } from './soleil.js';
-import { eclairementLune, journeeLune } from './lune-calcul.js';
+import { courseLune, eclairementLune, journeeLune, positionLune } from './lune-calcul.js';
 import { svgLune } from './lune-dessin.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -41,6 +41,7 @@ const ICONES = {
   midi: '<circle cx="12" cy="8.5" r="3.5"/><path d="M12 2v1.2M5.5 8.5H4.3M19.7 8.5h-1.2M7.4 3.9l.9.9M16.6 3.9l-.9.9M3 20h18"/><path d="M12 14v3.5" stroke-dasharray="1.5 2"/>',
   doree: '<path d="M3 17h18M7 21h10M6.5 17a5.5 5.5 0 0 1 11 0"/><path d="M12 6v2M5.3 8.8l1.4 1.4M18.7 8.8l-1.4 1.4M2.5 13.5H4M20 13.5h1.5"/>',
   aube: '<path d="M3 18h18M7 21h10"/><path d="M14.5 4.5a5.5 5.5 0 1 0 5 8.6 4.5 4.5 0 0 1-5-8.6Z"/>',
+  haut: '<path d="M3 20h18"/><path d="M5 20a7 7 0 0 1 14 0" stroke-dasharray="2 2.2"/><circle cx="12" cy="7" r="3"/>',
 };
 
 function creerCase(classe, icone) {
@@ -72,8 +73,12 @@ export function creerSectionSoleil() {
       <p class="soleil-dorees"></p>
     </div>
     <div class="meteo-astre soleil-lune" role="group">
-      <span class="lune-icone-boite"></span>
-      <div class="lune-phase-textes"><strong></strong><span class="lune-meteo-fraction"></span><span class="lune-meteo-heures"></span></div>
+      <div class="soleil-lune-tete">
+        <span class="lune-icone-boite"></span>
+        <div class="lune-phase-textes"><strong></strong><span class="lune-meteo-fraction"></span></div>
+      </div>
+      <p class="lune-meteo-heures" hidden></p>
+      <div class="soleil-grille lune-grille"></div>
     </div>
     <button type="button" class="meteo-astres-lien"><span data-i18n="meteo-astres.lien"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
     <p class="soleil-note"></p>
@@ -96,6 +101,13 @@ export function creerSectionSoleil() {
     duree: creerCase('soleil-duree', 'duree'),
   };
   grille.append(cases.lever, cases.coucher, cases.duree);
+  // La Lune comme le soleil (demande du propriétaire du 4 décembre 2026) : lever, au plus haut, coucher en tuiles
+  const casesLune = {
+    lever: creerCase('lune-lever', 'lever'),
+    haut: creerCase('lune-haut', 'haut'),
+    coucher: creerCase('lune-coucher', 'coucher'),
+  };
+  section.querySelector('.lune-grille').append(casesLune.lever, casesLune.haut, casesLune.coucher);
 
   let dernier = null;
 
@@ -139,6 +151,19 @@ export function creerSectionSoleil() {
         : `${t('soleil.maintenant')} : ${t('soleil.sous-horizon', { hauteur: degres(hauteur) })}`;
       point.appendChild(bulle);
       enfants.push(point);
+    }
+    // La Lune sur le même dessin, plus discrète : sa course du jour au-dessus de l'horizon, et sa place maintenant
+    const course2 = courseLune(journee.jour, position.latitude, position.longitude, decalage, 15);
+    const traceLune = course2
+      .map((point, index) => `${index ? 'L' : 'M'}${xMinutes(point.minutes).toFixed(1)} ${yHauteur(point.hauteur, echelle).toFixed(1)}`)
+      .join(' ');
+    enfants.splice(4, 0, element('path', { class: 'lune-trace-jour', d: traceLune, 'clip-path': `url(#${idCoupe})` }));
+    if (maintenant) {
+      const minutes = (maintenant.getTime() + decalage * 60000) % (24 * 3600000) / 60000;
+      const { hauteur } = positionLune(maintenant, position.latitude, position.longitude);
+      if (hauteur > 0) {
+        enfants.push(element('circle', { class: 'lune-point', cx: xMinutes(minutes).toFixed(1), cy: yHauteur(hauteur, echelle).toFixed(1), r: 4 }));
+      }
     }
     dessin.replaceChildren(...enfants);
   }
@@ -199,7 +224,14 @@ export function creerSectionSoleil() {
     const heuresLune = journeeL.regime === 'normal'
       ? t('meteo-astres.lune-heures', { lever: heureLune(journeeL.lever), coucher: heureLune(journeeL.coucher) })
       : t(`lune.${journeeL.regime}`);
-    lune.querySelector('.lune-meteo-heures').textContent = heuresLune;
+    // Toujours levée ou couchée : une phrase ; sinon trois tuiles comme le soleil
+    const ligneLune = lune.querySelector('.lune-meteo-heures');
+    ligneLune.hidden = journeeL.regime === 'normal';
+    ligneLune.textContent = journeeL.regime === 'normal' ? '' : heuresLune;
+    lune.querySelector('.lune-grille').hidden = journeeL.regime !== 'normal';
+    remplirCase(casesLune.lever, heureLune(journeeL.lever), t('soleil.mot-lever'), t('meteo-astres.lune-lever', { heure: heureLune(journeeL.lever) }));
+    remplirCase(casesLune.haut, heureLune(journeeL.culmination), t('meteo-astres.mot-haut'), t('meteo-astres.lune-haut', { heure: heureLune(journeeL.culmination) }));
+    remplirCase(casesLune.coucher, heureLune(journeeL.coucher), t('soleil.mot-coucher'), t('meteo-astres.lune-coucher', { heure: heureLune(journeeL.coucher) }));
     lune.setAttribute('aria-label', `${nomPhase}, ${eclairee}, ${heuresLune}`);
 
     note.textContent = fuseauDuLieu

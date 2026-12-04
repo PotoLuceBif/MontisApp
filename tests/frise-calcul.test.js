@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  couleurTemperature,
   bornesEchelle,
   changementsDeJour,
   directionMoyenne,
@@ -109,4 +110,19 @@ describe('directionMoyenne', () => {
     expect(directionMoyenne([null])).toBeNull();
     expect(directionMoyenne([0, 180])).toBeNull();
   });
+});
+
+describe('frise : couleur des températures', () => {
+  it('froid en bleu, plus foncé plus il fait froid', () => {
+    expect(couleurTemperature(-20)).toBe('rgb(30, 58, 138)');
+    expect(couleurTemperature(-3)).toMatch(/^rgb\(\d+, \d+, 2\d\d\)$/);
+    expect(couleurTemperature(3)).toBe('rgb(125, 211, 252)');
+  });
+  it('jaune, orange, rouge en montant', () => {
+    expect(couleurTemperature(10)).toBe('rgb(250, 204, 21)');
+    expect(couleurTemperature(17)).toBe('rgb(251, 146, 60)');
+    expect(couleurTemperature(25)).toBe('rgb(239, 68, 68)');
+    expect(couleurTemperature(45)).toBe('rgb(185, 28, 28)');
+  });
+  it('sans valeur, rien', () => { expect(couleurTemperature(Number.NaN)).toBe(null); });
 });

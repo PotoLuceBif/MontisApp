@@ -2172,6 +2172,11 @@ body:has(#menu-tiroir.ouvert) #barre-haut { left: calc(min(352px, 88vw) + 22px);
 .soleil-trace-jour { fill: none; stroke: var(--soleil); stroke-width: 2.2; stroke-linecap: round; }
 .soleil-point { fill: var(--soleil); stroke: var(--surface); stroke-width: 2; filter: drop-shadow(0 0 4px color-mix(in srgb, var(--soleil) 70%, transparent)); }
 .soleil-point.sous-horizon { fill: var(--texte-2); filter: none; }
+/* La Lune sur la course du soleil, plus discrète (4 décembre 2026) */
+.lune-trace-jour { fill: none; stroke: #b9c6e6; stroke-width: 1.6; stroke-linecap: round; opacity: 0.75; }
+.lune-point { fill: #e6ecfa; stroke: var(--surface); stroke-width: 2; }
+.soleil-lune-tete { display: flex; align-items: center; gap: 12px; }
+.soleil-lune .lune-meteo-heures { margin: 0; color: var(--texte-2); font-size: 13px; }
 .soleil-regime { margin: 0; color: var(--soleil); font-size: 11.5px; font-weight: 600; }
 .soleil-grille { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .soleil-case {
@@ -2188,10 +2193,11 @@ body:has(#menu-tiroir.ouvert) #barre-haut { left: calc(min(352px, 88vw) + 22px);
 }
 .soleil-case[hidden] { display: none; }
 .soleil-case svg { width: 24px; height: 24px; fill: none; stroke: var(--soleil); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.lune-grille .soleil-case svg { stroke: #b9c6e6; }
 .soleil-case strong { max-width: 100%; color: var(--texte); font-size: 14px; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .soleil-case span { color: var(--texte-2); font-size: 10px; line-height: 1.2; }
 .soleil-duree svg { stroke: var(--texte-2); }
-.soleil-lune { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--bord); border-radius: 8px; background: var(--surface-2); }
+.soleil-lune { display: grid; gap: 10px; padding: 8px 10px; border: 1px solid var(--bord); border-radius: 8px; background: var(--surface-2); }
 .soleil-lune .lune-icone { width: 30px; height: 30px; }
 .soleil-lune .lune-phase-textes strong { font-size: 13px; }
 .soleil-lune .lune-phase-textes span { font-size: 12px; }
@@ -4043,7 +4049,7 @@ body.sur-la-lune .lune-visite .lune-visite-panneau.bf { display: grid !important
 
 /* Météo › Soleil et Lune : deux blocs, soleil puis Lune, et un lien vers la rubrique */
 .meteo-astre { display: grid; gap: 8px; padding: 10px; border: 1px solid var(--bord); border-radius: 10px; background: var(--surface-2); }
-.meteo-astre.soleil-lune { display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: linear-gradient(135deg, color-mix(in srgb, #9fb2ff 12%, var(--surface-2)) 0%, var(--surface-2) 65%); }
+.meteo-astre.soleil-lune { display: grid; gap: 10px; padding: 10px 12px; background: linear-gradient(135deg, color-mix(in srgb, #9fb2ff 12%, var(--surface-2)) 0%, var(--surface-2) 65%); }
 .meteo-astre.soleil-lune .lune-icone { width: 42px; height: 42px; filter: drop-shadow(0 0 6px rgb(220 228 255 / .3)); }
 .meteo-astre.soleil-lune .lune-phase-textes { display: grid; gap: 1px; }
 .meteo-astre.soleil-lune .lune-phase-textes strong { font-size: 14px; }
@@ -5017,10 +5023,10 @@ body.bande-ouverte .maplibregl-ctrl-bottom-right { margin-bottom: 76px; }
 }
 @media (prefers-reduced-motion: reduce) { .bande-onglet { animation: none; } }
 
-/* Météo d'abord : les conditions du moment avant le choix du lieu, sans le paragraphe d'aide */
+/* Le lieu des prévisions en tête (demande du propriétaire du 4 décembre 2026 : savoir d'abord où l'on regarde), puis
+   les conditions du moment ; sans le paragraphe d'aide */
 .meteo-locale { display: flex; flex-direction: column; }
-.meteo-locale > .meteo-emplacement { order: 1; margin-top: 10px; }
-.meteo-locale > .meteo-actuelle ~ :not(.meteo-emplacement) { order: 2; }
+.meteo-locale > .meteo-emplacement { margin-bottom: 10px; }
 .meteo-locale .meteo-emplacement-aide { display: none; }
 
 /* Météo : Météo locale, Radar et Vent en tuiles côte à côte, comme les activités ; chaque contenu ouvert dessous */
