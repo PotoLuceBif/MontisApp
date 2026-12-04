@@ -14,13 +14,25 @@ import { creerFrise } from './meteo-frise.js';
 import { couleurTemperature, indicesHeures } from './frise-calcul.js';
 import { erreurHttp, messageErreur, requete as requeteReseau } from './requete.js';
 import { choisirEndroit } from './choix-endroit.js';
+import { hauteurBarre, quartsAVenir, resumePluie } from './pluie-heure-calcul.js';
 
 const API_RADAR = 'https://api.rainviewer.com/public/weather-maps.json';
 const PAGE_METEOSUISSE =
   'https://www.meteosuisse.admin.ch/services-et-publications/applications/precipitations.html';
-const SOURCE_RADAR = 'meteo-radar';
 const COUCHE_RADAR = 'meteo-radar';
-const INTERVALLE_ANIMATION = 800;
+const INTERVALLE_ANIMATION = 650;
+const OPACITE_RADAR = 0.68;
+const FONDU_RADAR = 300; // ms : une image se fond dans la suivante
+const API_PLUIE_HEURE = 'https://api.open-meteo.com/v1/forecast';
+const GARDE_PLUIE_HEURE = 5 * 60000;
+// Palette « Universal Blue » de RainViewer (tableau des couleurs de son API) : une case par intensité
+const LEGENDE_RADAR = [
+  ['radar.faible', ['#88ddee', '#00a3e0', '#005588']],
+  ['radar.moderee', ['#ffee00', '#ffaa00']],
+  ['radar.forte', ['#ff4400', '#c10000']],
+  ['radar.orage', ['#ffaaff', '#ff77ff']],
+  ['radar.neige', ['#bfffff', '#7fbfff', '#2f6fff']],
+];
 const MAX_ZOOM_RADAR = 7;
 const SOURCES = ['rainviewer', 'meteosuisse'];
 const API_PREVISIONS = 'https://api.open-meteo.com/v1/forecast';
@@ -70,6 +82,12 @@ export function creerRadarPluie(map) {
   const panneau = document.createElement('div');
   panneau.className = 'radar-panneau';
   panneau.innerHTML = `
+    <section class="pluie-heure" ${ta('aria-label', 'pluie-heure.titre')}>
+      <div class="pluie-heure-tete"><strong ${ti('pluie-heure.titre')}>${t('pluie-heure.titre')}</strong><span ${ti('pluie-heure.lieu')}>${t('pluie-heure.lieu')}</span></div>
+      <p class="pluie-heure-phrase" aria-live="polite"></p>
+      <div class="pluie-heure-barres" aria-hidden="true"></div>
+      <div class="pluie-heure-heures" aria-hidden="true"></div>
+    </section>
     <div class="radar-sources" role="tablist" ${ta('aria-label', 'radar.source')}>
       <button type="button" id="radar-source-rainviewer" role="tab" aria-controls="radar-vue-rainviewer" ${ti('radar.monde')}>${t('radar.monde')}</button>
       <button type="button" id="radar-source-meteosuisse" role="tab" aria-controls="radar-vue-meteosuisse" ${ti('radar.alpes')}>${t('radar.alpes')}</button>
@@ -85,6 +103,7 @@ export function creerRadarPluie(map) {
           <span class="radar-heure"></span>
           <input class="radar-curseur" type="range" min="0" max="0" value="0" step="1" ${ta('aria-label', 'radar.image')}>
         </label>
+        <div class="radar-legende" aria-hidden="true">${LEGENDE_RADAR.map(([cle, couleurs]) => `<span><i style="background: linear-gradient(to right, ${couleurs.join(', ')})"></i>${tt(cle)}</span>`).join('')}</div>
         <p class="radar-aide" ${ti('radar.aide')}>${t('radar.aide')}</p>
         <p class="radar-credit" data-i18n-html="radar.credit">${t('radar.credit')}</p>
       </div>
@@ -112,6 +131,9 @@ export function creerRadarPluie(map) {
   const heure = panneau.querySelector('.radar-heure');
   const lecture = panneau.querySelector('.radar-lecture');
   const actuel = panneau.querySelector('.radar-actuel');
+  const pluiePhrase = panneau.querySelector('.pluie-heure-phrase');
+  const pluieBarres = panneau.querySelector('.pluie-heure-barres');
+  const pluieHeures = panneau.querySelector('.pluie-heure-heures');
 
   let actif = false;
   let sourceCourante = lire('meteo-source', 'rainviewer');
@@ -122,6 +144,7 @@ export function creerRadarPluie(map) {
   let controleur = null;
   let minuteurLecture = null;
   let fermeture = null;
+  let dejaLu = false;
 
   // Pastille sur la carte : le radar reste affiché panneau Météo fermé
   const pastille = creerPastilleCouche({
@@ -151,38 +174,51 @@ export function creerRadarPluie(map) {
     return `${host}${image.path}/512/{z}/{x}/{y}/2/1_1.png`;
   }
 
+  // Une couche par image, toutes chargées d'avance, une seule visible : l'animation passe de l'une à l'autre en
+  // fondu, sans attendre ni faire clignoter les tuiles (avant, chaque image remplaçait les tuiles de la précédente)
+  const idImage = (k) => `${COUCHE_RADAR}-${k}`;
+  let couchesPosees = 0;
+  function retirerCouchesRadar() {
+    for (let k = 0; k < couchesPosees; k += 1) {
+      if (map.getLayer(idImage(k))) map.removeLayer(idImage(k));
+      if (map.getSource(idImage(k))) map.removeSource(idImage(k));
+    }
+    couchesPosees = 0;
+  }
+  function poserCouchesRadar() {
+    retirerCouchesRadar();
+    const premiereEtiquette = map.getStyle().layers.find((layer) => layer.type === 'symbol');
+    images.forEach((image, k) => {
+      map.addSource(idImage(k), { type: 'raster', tiles: [urlTuiles(image)], tileSize: 512, maxzoom: MAX_ZOOM_RADAR, attribution: t('radar.attribution') });
+      map.addLayer({
+        id: idImage(k), type: 'raster', source: idImage(k),
+        layout: { visibility: 'none' },
+        paint: { 'raster-opacity': 0, 'raster-opacity-transition': { duration: FONDU_RADAR, delay: 0 }, 'raster-fade-duration': 0 },
+      }, premiereEtiquette?.id);
+    });
+    couchesPosees = images.length;
+  }
+  function majCouchesRadar() {
+    const montrer = actif && sourceCourante === 'rainviewer';
+    for (let k = 0; k < couchesPosees; k += 1) {
+      if (!map.getLayer(idImage(k))) continue;
+      map.setLayoutProperty(idImage(k), 'visibility', montrer ? 'visible' : 'none');
+      map.setPaintProperty(idImage(k), 'raster-opacity', k === indexCourant ? OPACITE_RADAR : 0);
+    }
+  }
+
   function afficherImage(index) {
     if (images.length === 0) return;
     indexCourant = Math.max(0, Math.min(index, images.length - 1));
     const image = images[indexCourant];
     curseur.value = String(indexCourant);
-    poser(heure, 'radar.image-heure', { heure: formaterHeure(image.time) });
+    // L'heure de l'image et son âge : « 14h20 · il y a 20 min », « 14h40 · dernière image »
+    const minutes = Math.max(0, Math.round((Date.now() / 1000 - image.time) / 60));
+    if (indexCourant === images.length - 1) poser(heure, 'radar.image-derniere', { heure: formaterHeure(image.time), n: minutes });
+    else poser(heure, 'radar.image-il-y-a', { heure: formaterHeure(image.time), n: minutes });
 
-    if (map.getSource(SOURCE_RADAR)) {
-      map.getSource(SOURCE_RADAR).setTiles([urlTuiles(image)]);
-    } else {
-      map.addSource(SOURCE_RADAR, {
-        type: 'raster',
-        tiles: [urlTuiles(image)],
-        tileSize: 512,
-        maxzoom: MAX_ZOOM_RADAR,
-        attribution:
-          t('radar.attribution'),
-      });
-
-      const premiereEtiquette = map.getStyle().layers.find((layer) => layer.type === 'symbol');
-      map.addLayer(
-        {
-          id: COUCHE_RADAR,
-          type: 'raster',
-          source: SOURCE_RADAR,
-          paint: { 'raster-opacity': 0.68, 'raster-fade-duration': 0 },
-        },
-        premiereEtiquette?.id
-      );
-    }
-
-    map.setLayoutProperty(COUCHE_RADAR, 'visibility', actif ? 'visible' : 'none');
+    if (couchesPosees !== images.length) poserCouchesRadar();
+    majCouchesRadar();
     majPastille();
   }
 
@@ -206,8 +242,14 @@ export function creerRadarPluie(map) {
       curseur.max = String(images.length - 1);
       controles.hidden = false;
       arreterLecture();
+      poserCouchesRadar();
       afficherImage(images.length - 1);
       poser(statut, 'radar.charge', { n: images.length });
+      // À l'ouverture, les deux dernières heures défilent une fois, puis la carte reste sur la dernière image
+      if (!dejaLu) {
+        dejaLu = true;
+        setTimeout(() => { if (actif && minuteurLecture === null) lecture.click(); }, 1500);
+      }
     } catch (erreur) {
       if (erreur.name === 'AbortError') return;
       statut.classList.add('erreur');
@@ -238,7 +280,7 @@ export function creerRadarPluie(map) {
     if (source === 'meteosuisse') {
       controleur?.abort();
       arreterLecture();
-      if (map.getLayer(COUCHE_RADAR)) map.setLayoutProperty(COUCHE_RADAR, 'visibility', 'none');
+      majCouchesRadar();
     } else if (actif) {
       if (images.length > 0) afficherImage(indexCourant < 0 ? images.length - 1 : indexCourant);
       void chargerImages();
@@ -288,7 +330,82 @@ export function creerRadarPluie(map) {
     if (indexCourant >= 0 && images[indexCourant]) afficherImage(indexCourant);
     if (images.length && !statut.classList.contains('erreur')) poser(statut, 'radar.charge', { n: images.length });
     else if (!images.length && !statut.classList.contains('erreur')) poser(statut, 'radar.activer');
+    if (dernierePluie) dessinerPluieHeure(dernierePluie);
   });
+
+  // ---------- Pluie dans les deux heures, au centre de la carte ----------
+  // Open-Meteo, quart d'heure par quart d'heure ; position arrondie au centième (1 km) et réponse gardée 5 min
+  const pluiesGardees = new Map();
+  let dernierePluie = null;
+  let pluieDemandee = 0;
+  let minuteurPluie = null;
+  async function chargerPluieHeure() {
+    const ici = ++pluieDemandee;
+    const { lng, lat } = map.getCenter();
+    const cle = `${lat.toFixed(2)},${lng.toFixed(2)}`;
+    try {
+      let gardee = pluiesGardees.get(cle);
+      if (!gardee || Date.now() - gardee.recu > GARDE_PLUIE_HEURE) {
+        const params = new URLSearchParams({
+          latitude: lat.toFixed(2), longitude: lng.toFixed(2), minutely_15: 'precipitation,snowfall',
+          forecast_minutely_15: '10', past_minutely_15: '1', timezone: 'GMT',
+        });
+        const reponse = await requeteReseau(`${API_PLUIE_HEURE}?${params}`);
+        if (!reponse.ok) throw erreurHttp(reponse);
+        gardee = { recu: Date.now(), donnees: await reponse.json() };
+        pluiesGardees.set(cle, gardee);
+        if (pluiesGardees.size > 20) pluiesGardees.delete(pluiesGardees.keys().next().value);
+      }
+      if (ici !== pluieDemandee || !actif) return;
+      dernierePluie = quartsAVenir(gardee.donnees);
+      dessinerPluieHeure(dernierePluie);
+    } catch (erreur) {
+      if (ici !== pluieDemandee) return;
+      dernierePluie = null;
+      pluieBarres.replaceChildren();
+      pluieHeures.replaceChildren();
+      poser(pluiePhrase, 'pluie-heure.indisponible', { message: messageErreur(erreur) });
+    }
+  }
+
+  function dessinerPluieHeure(quarts) {
+    const resume = resumePluie(quarts);
+    if (!resume) {
+      pluieBarres.replaceChildren();
+      pluieHeures.replaceChildren();
+      poser(pluiePhrase, 'pluie-heure.vide');
+      return;
+    }
+    const variables = { ...resume.variables };
+    if (variables.heure) variables.heure = heureCourte(variables.heure);
+    if (variables.intensite) variables.intensite = t(`pluie-heure.${variables.sorte}-${variables.intensite}`);
+    if (variables.sorte) variables.sorte = t(`pluie-heure.${variables.sorte}`);
+    // Majuscule en tête : la phrase peut commencer par l'intensité (« Pluie faible jusqu'à 15h30. ») ; refaite au
+    // changement de langue par surLangue
+    const texte = t(resume.cle, variables);
+    delete pluiePhrase.dataset.i18n;
+    delete pluiePhrase.dataset.i18nVars;
+    pluiePhrase.textContent = texte.charAt(0).toUpperCase() + texte.slice(1);
+    pluieBarres.replaceChildren(...quarts.map((q) => {
+      const barre = document.createElement('span');
+      barre.className = `pluie-heure-barre ${q.intensite}${q.neige ? ' neige' : ''}`;
+      barre.style.setProperty('--h', String(hauteurBarre(q.mm)));
+      barre.title = `${heureCourte(q.debut)} · ${formatPluie(q.mm)}`;
+      return barre;
+    }));
+    // Repères : maintenant, dans une heure, dans deux heures
+    const fin = quarts[quarts.length - 1].debut + 15 * 60000;
+    pluieHeures.replaceChildren(...[quarts[0].debut, quarts[Math.min(4, quarts.length - 1)].debut, fin].map((instant, k) => {
+      const repere = document.createElement('span');
+      repere.textContent = k === 0 ? t('pluie-heure.maintenant') : heureCourte(instant);
+      return repere;
+    }));
+  }
+
+  const surDeplacementPluie = () => {
+    clearTimeout(minuteurPluie);
+    minuteurPluie = setTimeout(() => { if (actif) void chargerPluieHeure(); }, 700);
+  };
 
   return {
     id: 'radar',
@@ -301,8 +418,11 @@ export function creerRadarPluie(map) {
       actif = true;
       fermeture = onFermer ?? null;
       majPastille();
+      poser(pluiePhrase, 'pluie-heure.chargement');
+      void chargerPluieHeure();
+      map.on('moveend', surDeplacementPluie);
       if (sourceCourante === 'rainviewer') {
-        if (map.getLayer(COUCHE_RADAR)) map.setLayoutProperty(COUCHE_RADAR, 'visibility', 'visible');
+        majCouchesRadar();
         void chargerImages();
       }
     },
@@ -311,7 +431,10 @@ export function creerRadarPluie(map) {
       controleur?.abort();
       arreterLecture();
       majPastille();
-      if (map.getLayer(COUCHE_RADAR)) map.setLayoutProperty(COUCHE_RADAR, 'visibility', 'none');
+      majCouchesRadar();
+      map.off('moveend', surDeplacementPluie);
+      clearTimeout(minuteurPluie);
+      pluieDemandee += 1;
     },
   };
 }

@@ -2784,6 +2784,26 @@ body:has(#menu-tiroir.ouvert) .visite-retour { display: none; }
 }
 .dialogue-boutons { display: grid; gap: 8px; }
 .dialogue-boutons .para-bouton { min-height: 42px; font-size: 13px; }
+/* ===== Pluie dans les 2 heures et légende du radar (4 décembre 2026) ===== */
+.pluie-heure { display: grid; gap: 6px; margin-bottom: 12px; padding: 12px; border: 1px solid var(--bord); border-radius: 12px; background: var(--surface-2); }
+.pluie-heure-tete { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.pluie-heure-tete strong { font-size: 13px; }
+.pluie-heure-tete span { color: var(--texte-2); font-size: 11.5px; }
+.pluie-heure-phrase { margin: 0; color: var(--texte); font-size: 13px; font-weight: 600; line-height: 1.4; }
+.pluie-heure-barres { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; align-items: end; gap: 3px; height: 40px; padding-bottom: 2px; border-bottom: 1px solid var(--bord); }
+.pluie-heure-barres:empty, .pluie-heure-heures:empty { display: none; }
+.pluie-heure-barre { height: calc(var(--h, 0) * 100%); min-height: 2px; border-radius: 3px 3px 0 0; background: color-mix(in srgb, var(--texte-2) 25%, transparent); }
+.pluie-heure-barre.faible { background: #00a3e0; }
+.pluie-heure-barre.moderee { background: #ffaa00; }
+.pluie-heure-barre.forte { background: #e0301e; }
+.pluie-heure-barre.neige { background: #9fdfff; }
+.pluie-heure-barre.neige.moderee { background: #5f9fff; }
+.pluie-heure-barre.neige.forte { background: #2f6fff; }
+.pluie-heure-heures { display: flex; justify-content: space-between; color: var(--texte-2); font-size: 11px; font-variant-numeric: tabular-nums; }
+.radar-legende { display: flex; flex-wrap: wrap; gap: 6px 12px; color: var(--texte-2); font-size: 11.5px; }
+.radar-legende span { display: inline-flex; align-items: center; gap: 5px; }
+.radar-legende i { width: 22px; height: 8px; border-radius: 4px; }
+
 /* ===== Carte de pression (lot 4.6) ===== */
 .pression { display: grid; min-width: 0; gap: 12px; }
 .pression[hidden], .radar-panneau[hidden] { display: none; }
