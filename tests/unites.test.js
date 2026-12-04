@@ -16,6 +16,7 @@ describe('métrique', () => {
     expect(u.formatDistance(12345)).toBe('12,3 km');
     expect(u.formatLongueur(850)).toBe('850 m');
     expect(u.formatTemp(-3.4)).toBe('-3 °C');
+    expect(u.formatTemp(-0.3)).toBe('0 °C');
   });
 
   it('arrondit les altitudes au pas demandé', () => {

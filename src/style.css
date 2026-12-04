@@ -5098,7 +5098,7 @@ body.bande-ouverte .maplibregl-ctrl-bottom-right { margin-bottom: 76px; }
 .meteo-locale .meteo-emplacement-aide { display: none; }
 
 /* Météo : Météo locale, Radar et Vent en tuiles côte à côte, comme les activités ; chaque contenu ouvert dessous */
-#menu-vue-meteo { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; align-items: start; }
+#menu-vue-meteo { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; align-items: start; }
 #menu-vue-meteo > :not(.menu-module) { grid-column: 1 / -1; }
 #menu-vue-meteo > .menu-vue-entete { display: none; }
 #menu-vue-meteo .menu-module { display: contents; }

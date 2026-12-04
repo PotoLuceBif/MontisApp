@@ -1145,6 +1145,21 @@ const ECRANS = [
       (page) => page.waitForTimeout(5000),
     ],
   },
+  // Pentes pendant une visite, fiche réduite (France : pentes de l'IGN)
+  {
+    nom: 'visite-pentes',
+    actions: [
+      module('ski'),
+      async (page) => {
+        await page.fill('.ski .rando-champ', 'Chamonix');
+        await page.waitForTimeout(1500);
+        await page.press('.ski .rando-champ', 'Enter');
+        await page.waitForTimeout(6000);
+      },
+      clicVisible('.visite-option-pentes'),
+      (page) => page.waitForTimeout(6000),
+    ],
+  },
   // Ombre du soleil pendant une visite de station
   {
     nom: 'visite-ombres',
@@ -1176,7 +1191,8 @@ const ECRANS = [
     ],
   },
   // Bulletin détaillé du massif dans l'onglet Sécurité d'une station en visite, puis ses pentes sur le décor
-  ...['visite-bulletin', 'visite-bulletin-pentes'].map((nom) => ({
+  // visite-bulletin-puis-pentes : pentes du bulletin allumées, puis le bouton Pentes de la visite (qui les remplace)
+  ...['visite-bulletin', 'visite-bulletin-pentes', 'visite-bulletin-puis-pentes'].map((nom) => ({
     nom,
     bulletin: true,
     actions: [
@@ -1203,6 +1219,7 @@ const ECRANS = [
           clic('.ski-securite .bulletin-carte'),
           clic('.rando-fiche-reduire:not(.ski-fiche-chercher):not(.ski-fiche-favori)'),
           (p) => p.waitForTimeout(6000),
+          ...(nom === 'visite-bulletin-puis-pentes' ? [clicVisible('.visite-option-pentes'), (p) => p.waitForTimeout(5000)] : []),
         ]),
     ],
   })),

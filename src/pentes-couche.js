@@ -63,7 +63,7 @@ export function calculer(demande, signal) {
 }
 
 let protocoleAjoute = false;
-function ajouterProtocole() {
+export function ajouterProtocole() {
   if (protocoleAjoute) return;
   protocoleAjoute = true;
   addProtocol(PROTOCOLE, async ({ url }, controleur) => {
