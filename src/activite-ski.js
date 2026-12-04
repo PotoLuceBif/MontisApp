@@ -2,6 +2,7 @@ import { distance } from './rando-api.js';
 import { creerVisiteStation } from './visite-station.js';
 import { boutonExposition, evaluerExposition } from './exposition.js';
 import { lire, ecrire } from './reglages.js';
+import { creerBlocWebcams } from './webcam-vue.js';
 import { creerFavoris, creerFicheLieu, creerItemLieu, creerNiveaux, creerPosition, el, km, stat } from './fiche-lieu.js';
 import { contientMot, creerRechercheLieux, creerReperesZone, lieuxDansLaVue, normaliser, scoreRecherche } from './zone-lieux.js';
 import { chargerNeige, creerBlocNeige, chargerRisque, creerBlocRisque } from './ski-conditions.js';
@@ -328,6 +329,9 @@ function creerSkiPiste(map, { fermerMenu = () => {} } = {}) {
       blocs.push(el('div', 'rando-diff', t('ski.communes', { liste: visite.communes().join(', ') })));
     }
     blocs.push(creerPosition(map, fiche.choisi.geometry.coordinates));
+    // Webcams autour de la station (lot 4.4), visite possible ou non ; rien s'il n'y en a pas
+    const [lng, lat] = fiche.choisi.geometry.coordinates;
+    blocs.push(creerBlocWebcams({ lng, lat }, { km: 6 }));
     return blocs;
   }
 

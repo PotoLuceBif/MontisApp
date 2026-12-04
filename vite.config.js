@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
-import { defineConfig } from 'vite';
+import { defineConfig, loadEnv } from 'vite';
 
 // Pistes, massifs d’avalanche et itinéraires de ski de rando se chargent à la demande : pas à garder d’office
 const EXCLUS_DU_SERVICE_WORKER = ['/data/pistes/', '/data/bike-parks/', '/data/avalanches/', '/data/skitour/', '/data/lune/', '/data/jeux/'];
@@ -57,12 +57,17 @@ function relais() {
       }
     });
   };
+  // Clés des relais (WINDY_…) lues dans .env.local : Vercel les donne lui-même, Vite non (hors préfixe VITE_,
+  // elles ne vont jamais dans le code livré au navigateur)
+  const cles = () => Object.assign(process.env, loadEnv('development', process.cwd(), 'WINDY_'));
   return {
     name: 'montis-relais',
     configureServer(serveur) {
+      cles();
       brancher(serveur, (chemin) => serveur.ssrLoadModule(chemin));
     },
     configurePreviewServer(serveur) {
+      cles();
       brancher(serveur, (chemin) => import(new URL(`.${chemin}`, import.meta.url).href));
     },
   };

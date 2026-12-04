@@ -2,6 +2,7 @@
 // La liste vient de scripts/extraire-bike-parks.mjs : des secteurs de pistes balisées dans
 // OpenStreetMap, pas un annuaire officiel. Ni l'ouverture ni les horaires n'y figurent.
 import { creerVisiteStation } from './visite-station.js';
+import { creerBlocWebcams } from './webcam-vue.js';
 import { creerFavoris, creerFicheLieu, creerItemLieu, creerNiveaux, creerPosition, el, km, stat } from './fiche-lieu.js';
 import { creerRechercheLieux, creerReperesZone, lieuxDansLaVue, normaliser, scoreRecherche } from './zone-lieux.js';
 import { surLangue, t, ta, ti, tt } from './i18n.js';
@@ -144,6 +145,8 @@ export function creerBikeParks(map, { fermerMenu = () => {} }) {
       stats.append(stat(km(park.km), t('bp.pistes-vtt')), stat(String(park.pistes), t('bp.pistes-nommees')), stat(String(park.remontees), t('ski.remontees')));
       contenu.append(stats, creerNiveaux(park.niveaux), creerPosition(map, feature.geometry.coordinates));
       contenu.append(el('p', 'ski-conditions-note', t('bp.note')));
+      const [lng, lat] = feature.geometry.coordinates;
+      contenu.append(creerBlocWebcams({ lng, lat }, { km: 6 }));
       carte.append(contenu);
       return contenu;
     },

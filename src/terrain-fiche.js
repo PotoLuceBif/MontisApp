@@ -9,6 +9,7 @@ import { formatAltitude, formatDistance, formatVent } from './unites.js';
 import { surPreferences } from './preferences.js';
 import { formatDate, t, poser } from './i18n.js';
 import { boutonExposition, evaluerExposition } from './exposition.js';
+import { creerBlocWebcams } from './webcam-vue.js';
 
 const LIEN_TERRAINS = 'https://www.data.gouv.fr/fr/datasets/terrains-de-pratique-de-la-ffvl-federation-francaise-de-vol-libre/';
 const CLE_LIEU_METEO = 'meteo-position';
@@ -170,6 +171,16 @@ export function creerFicheTerrain(map, { onOuvrir = () => {}, onFermer = () => {
     });
   }
 
+  // Webcams à moins de 5 km du terrain (lot 4.4) : le ciel au-dessus du déco ; une demande par terrain ouvert
+  let webcams = null;
+  function blocWebcams() {
+    if (webcams?.terrain !== terrain) {
+      webcams?.bloc.arreter();
+      webcams = { terrain, bloc: creerBlocWebcams({ lng: terrain.lon, lat: terrain.lat }, { km: 5 }) };
+    }
+    return webcams.bloc;
+  }
+
   function boutonPrevisions() {
     const bouton = document.createElement('button');
     bouton.type = 'button';
@@ -266,6 +277,7 @@ export function creerFicheTerrain(map, { onOuvrir = () => {}, onFermer = () => {
       ...[boutonAnalyseVent()].filter(Boolean),
       boutonPrevisions(),
       boutonEvaluerExposition(),
+      blocWebcams(),
       source,
       prudence,
     );

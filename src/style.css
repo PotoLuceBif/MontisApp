@@ -2784,6 +2784,74 @@ body:has(#menu-tiroir.ouvert) .visite-retour { display: none; }
 }
 .dialogue-boutons { display: grid; gap: 8px; }
 .dialogue-boutons .para-bouton { min-height: 42px; font-size: 13px; }
+/* ===== Webcams (lot 4.4) ===== */
+.repere-seul.webcam-pin { pointer-events: auto; cursor: pointer; }
+.webcam-groupe { padding: 0; border: 0; background: none; cursor: pointer; }
+.webcams-panneau { display: grid; min-width: 0; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.webcams-statut { margin: 0; color: var(--texte-2); font-size: 12px; line-height: 1.5; }
+.webcams-statut.erreur { color: #e05b67; }
+.webcams-sous-titre, .webcam-bloc-titre { margin: 0; color: var(--texte-2); font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.webcam-credit { margin: 0; color: var(--texte-2); font-size: 11px; line-height: 1.45; }
+.webcam-credit a { color: var(--accent); }
+.webcam-bloc { display: grid; min-width: 0; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: 12px; }
+.webcam-bloc[hidden] { display: none; }
+.ski-fiche-contenu > .webcam-bloc { padding: 0 14px; }
+/* Vignettes en rangée qui défile ; l'image garde sa taille de Windy (200 × 112) ou plus petite */
+.webcam-vignettes { display: flex; min-width: 0; gap: 10px; padding: 2px 2px 6px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: thin; }
+.webcam-vignette {
+  display: grid; flex: none; gap: 3px; width: 150px; padding: 0; border: 0; background: none; color: var(--texte);
+  font: inherit; text-align: left; cursor: pointer; scroll-snap-align: start;
+}
+.webcam-vignette-image {
+  position: relative; display: grid; width: 150px; height: 84px; place-items: center; overflow: hidden;
+  border: 1px solid var(--bord); border-radius: 10px; background: var(--surface-2); color: var(--texte-2);
+}
+.webcam-vignette-image img { width: 100%; height: 100%; object-fit: cover; }
+.webcam-vignette-image svg, .webcam-fiche-icone svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; }
+.webcam-age {
+  position: absolute; left: 6px; bottom: 6px; padding: 2px 6px; border-radius: 6px;
+  background: rgba(8, 12, 20, .72); color: #fff; font-size: 10.5px; font-weight: 600;
+}
+.webcam-vignette.age-perimee .webcam-age { background: rgba(120, 70, 20, .85); }
+.webcam-vignette.age-perimee img { filter: grayscale(.7); opacity: .75; }
+.webcam-vignette-titre { overflow: hidden; font-size: 12px; font-weight: 600; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
+.webcam-vignette-lieu { overflow: hidden; color: var(--texte-2); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.webcam-vignette:focus-visible .webcam-vignette-image { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* Fiche d'une webcam, par-dessus tout ; en feuille du bas sur téléphone */
+.webcam-fiche-fond { position: fixed; inset: 0; z-index: 75; display: grid; place-items: center; padding: 16px; background: rgba(4, 7, 12, .6); }
+.webcam-fiche {
+  box-sizing: border-box; display: grid; gap: 10px; width: min(440px, 100%); max-height: calc(100dvh - 32px); padding: 14px;
+  overflow-y: auto; border: 1px solid var(--bord); border-radius: 16px; background: var(--surface); box-shadow: var(--ombre-forte); color: var(--texte);
+}
+.webcam-fiche-tete { display: flex; align-items: center; gap: 10px; }
+.webcam-fiche-icone { display: grid; width: 36px; height: 36px; flex: none; place-items: center; border-radius: 10px; background: var(--accent-doux); color: var(--accent); }
+.webcam-fiche-icone svg { width: 20px; height: 20px; }
+.webcam-fiche-noms { display: grid; min-width: 0; flex: 1; gap: 1px; }
+.webcam-fiche-noms strong { overflow: hidden; font-size: 14px; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
+.webcam-fiche-noms small { color: var(--texte-2); font-size: 12px; }
+.webcam-fiche-fermer { display: grid; width: 44px; height: 44px; flex: none; place-items: center; margin: -6px -6px -6px 0; padding: 0; border: 0; border-radius: 10px; background: transparent; color: var(--texte); cursor: pointer; }
+.webcam-fiche-fermer svg, .webcam-fiche-journee svg, .webcam-fiche-jour svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+/* Jamais agrandie au-delà de l'aperçu de Windy (400 px), règle de Windy */
+.webcam-fiche-image { display: block; justify-self: center; width: 100%; max-width: 400px; overflow: hidden; border-radius: 12px; background: var(--surface-2); }
+.webcam-fiche-image img { display: block; width: 100%; height: auto; }
+.webcam-fiche-image.sans-image { padding: 28px 12px; color: var(--texte-2); font-size: 13px; text-align: center; text-decoration: none; }
+.webcam-fiche.age-perimee .webcam-fiche-image img { filter: grayscale(.7); }
+.webcam-fiche-lecteur { justify-self: center; width: 100%; max-width: 400px; aspect-ratio: 16 / 10; border: 0; border-radius: 12px; background: #000; }
+.webcam-fiche-age { margin: 0; color: var(--texte-2); font-size: 12.5px; }
+.webcam-fiche.age-direct .webcam-fiche-age { color: var(--texte); font-weight: 600; }
+.webcam-fiche.age-perimee .webcam-fiche-age { color: #d98a3a; }
+.webcam-fiche-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.webcam-fiche-journee, .webcam-fiche-jour, .webcam-fiche-lien {
+  display: inline-flex; min-height: 40px; align-items: center; gap: 7px; padding: 0 14px; border: 1px solid var(--bord); border-radius: 10px;
+  background: var(--surface-2); color: var(--texte); font: 600 13px var(--police); text-decoration: none; cursor: pointer;
+}
+.webcam-fiche-journee[hidden], .webcam-fiche-jour[hidden] { display: none; }
+.webcam-fiche-jour[aria-pressed='true'] { border-color: var(--accent); background: var(--accent-doux); }
+.webcam-fiche-jour svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+@media (max-width: 640px) {
+  .webcam-fiche-fond { align-items: end; padding: 0; }
+  .webcam-fiche { width: 100%; max-height: 88dvh; border-radius: 18px 18px 0 0; padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
+}
 .parcours-commandes button:disabled { opacity: .35; cursor: default; }
 .parcours-commandes button[aria-pressed='true'] { border-color: var(--accent); background: var(--accent-doux); color: var(--accent); }
 .parcours-commandes svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
