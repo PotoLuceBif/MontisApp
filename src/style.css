@@ -2787,6 +2787,15 @@ body:has(#menu-tiroir.ouvert) .visite-retour { display: none; }
 /* ===== Carte de pression (lot 4.6) ===== */
 .pression { display: grid; min-width: 0; gap: 12px; }
 .pression-legende { display: grid; gap: 6px; }
+.pression .vent-temps-heure { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.pression-lecture-bouton {
+  display: inline-flex; min-height: 36px; align-items: center; gap: 6px; margin-left: auto; padding: 0 12px; border: 1px solid var(--bord); border-radius: 10px;
+  background: var(--surface-2); color: var(--texte); font: 600 12.5px var(--police); cursor: pointer;
+}
+.pression-lecture-bouton[aria-pressed='true'] { border-color: var(--accent); background: var(--accent-doux); }
+.pression-lecture-bouton svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+/* Pendant la carte de pression, la Terre est tout éclairée : le choix d'éclairage de la vue d'espace s'efface */
+body.pression-active .eclairage-globe { display: none; }
 .pression-legende-titre { color: var(--texte-2); font-size: 12px; font-weight: 600; }
 .pression-degrade { height: 12px; border-radius: 6px; }
 .pression-bornes { position: relative; height: 14px; color: var(--texte-2); font-size: 11px; font-variant-numeric: tabular-nums; }

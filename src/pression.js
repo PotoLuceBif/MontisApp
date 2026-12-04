@@ -14,6 +14,8 @@ import { messageErreur, requete } from './requete.js';
 import { surPreferences } from './preferences.js';
 import { heureCourte, nomJour, poser, t, ta, ti, tt } from './i18n.js';
 import { creerAide } from './aide.js';
+import { fixerPleinJour } from './heure-espace.js';
+import { lire } from './reglages.js';
 
 const RELAIS = '/api/pression?v=1';
 const PROTOCOLE = 'montis-pression';
@@ -27,7 +29,11 @@ const DELAI_CURSEUR = 300;
 const DELAI_REQUETE = 30000;
 const HEURES_GARDEES = 8;
 const ZOOM_MAX = 8; // la pression varie lentement : au-delà, la tuile est simplement agrandie
-const OPACITE = 0.55;
+const OPACITE = 0.45;
+const ZOOM_CONTINENT = 3.6; // à l'ouverture, recul jusqu'à voir tout un continent : les systèmes font des milliers de km
+const INTERVALLE_LECTURE = 1100; // ms par pas de 3 h
+// Frontières plus marquées le temps de la carte : on se repère dans les couleurs
+const FRONTIERES = { 'line-opacity': 0.85, 'line-width': ['interpolate', ['linear'], ['zoom'], 2, 0.8, 6, 1.2] };
 const HEURE = 3600000;
 const BLEU_D = '#1f5fd1';
 const ROUGE_A = '#d63a2f';
@@ -66,6 +72,7 @@ export function creerPression(map) {
   panneau.innerHTML = `
     <div class="vent-temps">
       <div class="vent-temps-heure"><strong data-pression-heure>—</strong><span data-pression-ecart></span></div>
+      <button type="button" class="pression-lecture-bouton"></button>
       <input class="vent-temps-curseur" type="range" min="0" max="${ECHEANCE_MAX}" step="${PAS_ECHEANCE}" value="0" ${ta('aria-label', 'vent.echeance')}>
       <div class="vent-temps-reperes" aria-hidden="true">${tt('vent.maintenant')}<span>+24 h</span><span>+48 h</span><span>+72 h</span></div>
     </div>
@@ -94,6 +101,7 @@ export function creerPression(map) {
   const ecartTexte = panneau.querySelector('[data-pression-ecart]');
   const lecture = panneau.querySelector('.pression-lecture');
   const statut = panneau.querySelector('.pression-statut');
+  const boutonLecture = panneau.querySelector('.pression-lecture-bouton');
 
   const cartes = new Map(); // heure (UTC) → promesse de { grille, codes }
   let actif = false;
@@ -103,6 +111,57 @@ export function creerPression(map) {
   let demande = 0;
   let minuteur = null;
   let erreur = false;
+  let lectureEnCours = null;
+  let frontieresAvant = null;
+
+  // Lecture : les heures défilent de 3 en 3 jusqu'à +72 h, pour voir les systèmes se déplacer ; l'heure suivante est
+  // demandée pendant qu'on regarde celle-ci
+  function majBoutonLecture() {
+    const enCours = lectureEnCours !== null;
+    boutonLecture.innerHTML = enCours
+      ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg><span></span>'
+      : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5-11-6.5Z"/></svg><span></span>';
+    poser(boutonLecture.querySelector('span'), enCours ? 'radar.pause' : 'pression.lecture');
+    boutonLecture.setAttribute('aria-pressed', String(enCours));
+  }
+  function arreterLecture() {
+    clearTimeout(lectureEnCours);
+    lectureEnCours = null;
+    majBoutonLecture();
+  }
+  function pasSuivant() {
+    if (!actif) return arreterLecture();
+    if (Number(curseur.value) >= ECHEANCE_MAX) return arreterLecture();
+    curseur.value = String(Number(curseur.value) + PAS_ECHEANCE);
+    afficherEcheance();
+    void afficher().then(() => {
+      if (lectureEnCours === null) return;
+      const suivante = Number(curseur.value) + PAS_ECHEANCE;
+      if (suivante <= ECHEANCE_MAX) chargerCarte(cleHeure(Math.ceil(Date.now() / HEURE) * HEURE + suivante * HEURE)).catch(() => {});
+      lectureEnCours = setTimeout(pasSuivant, INTERVALLE_LECTURE);
+    });
+  }
+  boutonLecture.addEventListener('click', () => {
+    if (lectureEnCours !== null) return arreterLecture();
+    if (Number(curseur.value) >= ECHEANCE_MAX) {
+      curseur.value = '0';
+      afficherEcheance();
+    }
+    lectureEnCours = setTimeout(pasSuivant, 0);
+    majBoutonLecture();
+  });
+  majBoutonLecture();
+
+  function marquerFrontieres(oui) {
+    if (!map.getLayer('montis-frontieres')) return;
+    if (oui && !frontieresAvant) {
+      frontieresAvant = Object.fromEntries(Object.keys(FRONTIERES).map((p) => [p, map.getPaintProperty('montis-frontieres', p)]));
+      Object.entries(FRONTIERES).forEach(([p, v]) => map.setPaintProperty('montis-frontieres', p, v));
+    } else if (!oui && frontieresAvant) {
+      Object.entries(frontieresAvant).forEach(([p, v]) => map.setPaintProperty('montis-frontieres', p, v));
+      frontieresAvant = null;
+    }
+  }
 
   addProtocol(PROTOCOLE, async ({ url }) => {
     const [, cle, z, x, y] = url.match(/^[\w-]+:\/\/([\dT-]+)\/(\d+)\/(\d+)\/(\d+)/);
@@ -267,6 +326,7 @@ export function creerPression(map) {
   }
 
   curseur.addEventListener('input', () => {
+    arreterLecture();
     afficherEcheance();
     clearTimeout(minuteur);
     minuteur = setTimeout(() => void afficher(), DELAI_CURSEUR);
@@ -305,12 +365,24 @@ export function creerPression(map) {
       actif = true;
       fermeture = onFermer ?? null;
       pastille.montrer(true);
+      // Toute la Terre éclairée, sans nuit ni lumières des villes : on voit les pays sous les couleurs
+      fixerPleinJour(true);
+      document.body.classList.add('pression-active');
+      marquerFrontieres(true);
+      if (map.getZoom() > ZOOM_CONTINENT + 1) {
+        map.flyTo({ center: map.getCenter(), zoom: ZOOM_CONTINENT, pitch: 0, bearing: 0, duration: 1600, essential: true });
+      }
       afficherEcheance();
       void afficher();
     },
     desactiver() {
       actif = false;
       demande += 1;
+      arreterLecture();
+      // L'éclairage choisi dans la vue d'espace revient (un jeu en cours garde le sien)
+      if (!document.body.classList.contains('jeu-en-cours')) fixerPleinJour(lire('globe-plein-jour', false));
+      document.body.classList.remove('pression-active');
+      marquerFrontieres(false);
       clearTimeout(minuteur);
       pastille.montrer(false);
       affichee = null;

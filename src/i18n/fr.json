@@ -993,6 +993,7 @@
   "radar.indisponible": "Radar indisponible : {message}",
   "radar.titre": "Radar de pluie",
   "bande.pression": "Dépressions, anticyclones",
+  "pression.lecture": "Faire défiler",
   "pression.titre": "Pression",
   "pression.legende": "Pression au niveau de la mer (hPa)",
   "pression.depression": "Dépression",

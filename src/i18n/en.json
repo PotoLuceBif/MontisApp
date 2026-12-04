@@ -993,6 +993,7 @@
   "radar.indisponible": "Radar unavailable: {message}",
   "radar.titre": "Rain radar",
   "bande.pression": "Lows and highs",
+  "pression.lecture": "Play",
   "pression.titre": "Pressure",
   "pression.legende": "Sea-level pressure (hPa)",
   "pression.depression": "Low",

@@ -274,7 +274,7 @@ function raccorder(segments) {
 // Centres des dépressions (D) et des anticyclones (A) : le point le plus bas (ou haut) à `rayon` degrés à la
 // ronde, et nettement creusé (ou bombé) par rapport au cercle qui l'entoure (`ecart` hPa), pour ne pas marquer
 // chaque petite ondulation d'un marais barométrique. Entre ±`latMax`.
-export function centresPression(grille, champ, { rayon = 8, ecart = 3, latMax = 75 } = {}) {
+export function centresPression(grille, champ, { rayon = 12, ecart = 4, latMax = 75 } = {}) {
   const { ni, nj, lat1, lon1 } = grille;
   const { pasLat, pasLng, tour } = geometrie(grille);
   const val = (i, j) => {
