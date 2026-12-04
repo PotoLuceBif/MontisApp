@@ -4,6 +4,7 @@
 // (mode, relief, caméra, textes, gestes) est rétabli en quittant.
 import { etat } from './options-carte.js';
 import { bloquerFiches } from './fiche.js';
+import { choisirEndroit } from './choix-endroit.js';
 import { poser, poserAttribut, t } from './i18n.js';
 import { surPreferences } from './preferences.js';
 import { lire, ecrire } from './reglages.js';
@@ -41,63 +42,6 @@ const SVG = 'http://www.w3.org/2000/svg';
 let ouvert = null;
 
 export const fermerPanorama = () => ouvert?.fermer();
-
-// Choix d'un endroit sur la carte : un bandeau le demande, le premier appui le donne, Annuler ou Échap renonce
-// Choix d'un endroit, comme dans les applis de cartes (demande du propriétaire du 25 novembre 2026) : un repère fixe
-// au centre, on déplace la carte dessous (ou on touche un endroit pour y aller), puis « Regarder d'ici »
-function choisirEndroit(map, relancer) {
-  // Bandes et panneaux s'effacent : la carte est toute à soi le temps du choix
-  window.dispatchEvent(new CustomEvent('montis:plein-ecran', { detail: { actif: true } }));
-  document.body.classList.add('choix-endroit-actif');
-  const viseur = document.createElement('div');
-  viseur.className = 'choix-endroit-viseur';
-  viseur.setAttribute('aria-hidden', 'true');
-  viseur.innerHTML = '<img src="/pins/recherche.svg" alt="" width="48" height="48" /><i></i>';
-  const carte = document.createElement('div');
-  carte.className = 'choix-endroit';
-  carte.setAttribute('role', 'dialog');
-  carte.innerHTML = `
-    <div class="choix-endroit-textes"><strong></strong><small></small></div>
-    <div class="choix-endroit-actions">
-      <button type="button" class="choix-endroit-annuler"></button>
-      <button type="button" class="choix-endroit-valider"></button>
-    </div>
-  `;
-  poser(carte.querySelector('strong'), 'lieu.placer-repere');
-  poser(carte.querySelector('small'), 'lieu.placer-aide');
-  poser(carte.querySelector('.choix-endroit-annuler'), 'panorama.annuler');
-  poser(carte.querySelector('.choix-endroit-valider'), 'lieu.regarder-ici');
-  document.body.append(viseur, carte);
-  bloquerFiches(true);
-  const bouge = () => viseur.classList.add('bouge');
-  const pose = () => viseur.classList.remove('bouge');
-  const finir = () => {
-    viseur.remove();
-    carte.remove();
-    document.body.classList.remove('choix-endroit-actif');
-    bloquerFiches(false);
-    map.off('click', surClic);
-    map.off('movestart', bouge);
-    map.off('moveend', pose);
-    window.removeEventListener('keydown', surTouche);
-  };
-  const surClic = (event) => map.easeTo({ center: event.lngLat, duration: 450 });
-  const surTouche = (event) => {
-    if (event.key === 'Escape') finir();
-    if (event.key === 'Enter') valider();
-  };
-  const valider = () => {
-    const { lng, lat } = map.getCenter();
-    finir();
-    relancer({ lng, lat });
-  };
-  carte.querySelector('.choix-endroit-annuler').addEventListener('click', finir);
-  carte.querySelector('.choix-endroit-valider').addEventListener('click', valider);
-  map.on('click', surClic);
-  map.on('movestart', bouge);
-  map.on('moveend', pose);
-  window.addEventListener('keydown', surTouche);
-}
 
 // Position du téléphone, seulement si la permission est déjà donnée (pas de demande surprise au lancement)
 async function positionAutorisee() {
@@ -167,7 +111,7 @@ export function demanderLieu(map, relancer, { ici = false } = {}) {
   fenetre.querySelector('.demande-lieu-annuler').addEventListener('click', fermer);
   fenetre.querySelector('.demande-lieu-carte').addEventListener('click', () => {
     fermer();
-    choisirEndroit(map, relancer);
+    choisirEndroit(map, { valider: relancer });
   });
   fenetre.querySelector('.demande-lieu-position').addEventListener('click', async (event) => {
     const bouton = event.currentTarget;

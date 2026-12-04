@@ -11,8 +11,9 @@ import { creerIconeMeteo, descriptionMeteo } from './meteo-icone.js';
 import { decalageAppareil } from './soleil.js';
 import { MINI_PLUIE, creerPastilleCouche } from './couches-actives.js';
 import { creerFrise } from './meteo-frise.js';
-import { indicesHeures } from './frise-calcul.js';
+import { couleurTemperature, indicesHeures } from './frise-calcul.js';
 import { erreurHttp, messageErreur, requete as requeteReseau } from './requete.js';
+import { choisirEndroit } from './choix-endroit.js';
 
 const API_RADAR = 'https://api.rainviewer.com/public/weather-maps.json';
 const PAGE_METEOSUISSE =
@@ -472,7 +473,6 @@ export function creerConditionsLocales(map) {
 
   let actif = false;
   let selectionEnCours = false;
-  let tiroirFermePourSelection = false;
   let controleur = null;
   let marqueur = null;
   let pin = null;
@@ -648,48 +648,35 @@ export function creerConditionsLocales(map) {
     if (!selectionEnCours) return;
     selectionEnCours = false;
     majPin();
-    map.getCanvas().removeEventListener('click', capterClicCarte, true);
-    map.getCanvas().style.cursor = '';
     majModeLieu();
   }
 
-  function capterClicCarte(event) {
-    if (!selectionEnCours || event.button !== 0) return;
-    const rect = map.getCanvas().getBoundingClientRect();
-    const point = map.unproject([event.clientX - rect.left, event.clientY - rect.top]);
-    event.preventDefault();
-    event.stopImmediatePropagation();
-    annulerSelection();
-    position = { longitude: point.lng, latitude: point.lat };
-    positionChoisie = true;
-    ecrire(METEO_LOCATION, position);
-    if (tiroirFermePourSelection) {
-      tiroirFermePourSelection = false;
-      document.getElementById('menu-bouton')?.click();
-    }
-    chargerPrevisions();
-  }
-
+  // Point des prévisions choisi comme dans Horizon (demande du propriétaire du 4 décembre 2026) : repère fixe au
+  // centre, on déplace la carte dessous, « Prévisions ici » ; le panneau Météo s'efface le temps du choix et revient
+  const rouvrirMeteo = () => window.dispatchEvent(new CustomEvent('montis:ouvrir-module', { detail: { categorie: 'meteo', module: 'meteo-locale' } }));
   function choisirSurCarte() {
-    if (!actif) return;
-    if (selectionEnCours) {
-      annulerSelection();
-      poser(statut, 'meteo.selection-annulee');
-      return;
-    }
+    if (!actif || selectionEnCours) return;
     selectionEnCours = true;
     majPin();
     majModeLieu();
-    statut.classList.remove('erreur');
-    poser(statut, 'meteo.mode-selection');
-    map.getCanvas().style.cursor = 'crosshair';
-    map.getCanvas().addEventListener('click', capterClicCarte, true);
-
-    const tiroir = document.getElementById('menu-tiroir');
-    if (window.matchMedia('(max-width: 700px)').matches && tiroir?.classList.contains('ouvert')) {
-      tiroirFermePourSelection = true;
-      document.getElementById('menu-bouton')?.click();
-    }
+    // On part du point actuel des prévisions
+    if (position) map.easeTo({ center: [position.longitude, position.latitude], duration: 400 });
+    choisirEndroit(map, {
+      libelle: 'meteo.previsions-ici',
+      titre: 'meteo.placer-titre',
+      valider: ({ lng, lat }) => {
+        annulerSelection();
+        position = { longitude: lng, latitude: lat };
+        positionChoisie = true;
+        ecrire(METEO_LOCATION, position);
+        rouvrirMeteo();
+        if (actif) chargerPrevisions();
+      },
+      annuler: () => {
+        annulerSelection();
+        rouvrirMeteo();
+      },
+    });
   }
 
   function afficherHeures(donnees, debut, date = null) {
@@ -885,6 +872,9 @@ export function creerConditionsLocales(map) {
     const temperature = document.createElement('p');
     temperature.className = 'meteo-temperature';
     temperature.textContent = formatTemp(actuel.temperature_2m, { court: true });
+    // Sa couleur dit d'un coup d'œil s'il fait froid ou chaud, comme dans la frise
+    const teinte = couleurTemperature(actuel.temperature_2m);
+    if (teinte) temperature.style.color = teinte;
     const details = document.createElement('div');
     details.className = 'meteo-details';
 

@@ -6,6 +6,7 @@ import { pointCardinal } from './vent-calcul.js';
 import {
   bornesEchelle,
   changementsDeJour,
+  couleurTemperature,
   directionMoyenne,
   estNeige,
   niveauOrage,
@@ -43,7 +44,7 @@ export const CHAMPS_FRISE = [
 
 // Hauteur du tracé de chaque ligne, sans sa légende
 const LIGNES = {
-  temperature: 40,
+  temperature: 52,
   precipitations: 30,
   vent: 44,
   orage: 12,
@@ -254,18 +255,22 @@ export function creerFrise({ lignes = null, choix = true, onHeure = () => {} } =
     const bornes = bornesEchelle(degres, { pas: imperial() ? 5 : 2, ecartMin: imperial() ? 10 : 6 });
     if (!bornes) return null;
     const yDe = (celsius) => haut + h - ((versTemp(celsius) - bornes.bas) / (bornes.haut - bornes.bas)) * h;
-    // Le gel en couleur froide, le reste en couleur chaude
-    const yZero = Math.max(haut, Math.min(haut + h, yDe(0)));
+    // Couleur selon la température à chaque hauteur (demande du propriétaire du 4 décembre 2026) : bleu sous 0 °C,
+    // jaune, orange, rouge en montant ; un fond léger sous la courbe pour la lire d'un coup d'œil
     const degrade = ctx.createLinearGradient(0, haut, 0, haut + h);
-    const coupure = (yZero - haut) / h;
-    degrade.addColorStop(0, c.chaud);
-    degrade.addColorStop(coupure, c.chaud);
-    degrade.addColorStop(coupure, c.froid);
-    degrade.addColorStop(1, c.froid);
+    const fond = ctx.createLinearGradient(0, haut, 0, haut + h);
+    for (let f = 0; f <= 1.0001; f += 0.04) {
+      const affiche = bornes.haut - f * (bornes.haut - bornes.bas);
+      const celsius = imperial() ? ((affiche - 32) * 5) / 9 : affiche;
+      const couleur = couleurTemperature(celsius);
+      degrade.addColorStop(Math.min(1, f), couleur);
+      fond.addColorStop(Math.min(1, f), couleur.replace('rgb(', 'rgba(').replace(')', ', 0.16)'));
+    }
+    const yZero = Math.max(haut, Math.min(haut + h, yDe(0)));
     if (yZero > haut && yZero < haut + h) {
       ctx.save();
       ctx.setLineDash([3, 3]);
-      ctx.strokeStyle = c.froid;
+      ctx.strokeStyle = couleurTemperature(0);
       ctx.globalAlpha = 0.55;
       ctx.lineWidth = 1;
       ctx.beginPath();
@@ -274,11 +279,51 @@ export function creerFrise({ lignes = null, choix = true, onHeure = () => {} } =
       ctx.stroke();
       ctx.restore();
     }
+    // Fond sous la courbe, jusqu'au bas de la ligne
+    const premier = indices.findIndex((_, rang) => Number.isFinite(valeur('temperature_2m', rang)));
+    let dernier = -1;
+    indices.forEach((_, rang) => { if (Number.isFinite(valeur('temperature_2m', rang))) dernier = rang; });
+    if (premier >= 0) {
+      courbe('temperature_2m', yDe);
+      ctx.lineTo(xCentre(dernier), haut + h);
+      ctx.lineTo(xCentre(premier), haut + h);
+      ctx.closePath();
+      ctx.fillStyle = fond;
+      ctx.fill();
+    }
     courbe('temperature_2m', yDe);
     ctx.strokeStyle = degrade;
-    ctx.lineWidth = 2.4;
+    ctx.lineWidth = 2.6;
     ctx.stroke();
-    return { yDe, champ: 'temperature_2m', couleur: (v) => (v < 0 ? c.froid : c.chaud) };
+    // Plus chaud et plus froid, écrits à leur place sur la courbe : la journée se lit sans toucher
+    let rangMax = -1;
+    let rangMin = -1;
+    indices.forEach((_, rang) => {
+      const v = valeur('temperature_2m', rang);
+      if (!Number.isFinite(v)) return;
+      if (rangMax < 0 || v > valeur('temperature_2m', rangMax)) rangMax = rang;
+      if (rangMin < 0 || v < valeur('temperature_2m', rangMin)) rangMin = rang;
+    });
+    if (rangMax >= 0 && valeur('temperature_2m', rangMax) - valeur('temperature_2m', rangMin) >= 2) {
+      ctx.save();
+      ctx.font = `700 10.5px ${c.police}`;
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = c.surface;
+      for (const [rang, dessus] of [[rangMax, true], [rangMin, false]]) {
+        const v = valeur('temperature_2m', rang);
+        const texte = formatTemp(v, { court: true });
+        // Pas sous le point de lecture : décalée sur le côté quand il est au même endroit
+        const pres = Math.abs(xCentre(rang) - xCentre(curseur)) < 14;
+        const x = Math.max(MARGE + 12, Math.min(largeur - MARGE - 12, xCentre(rang) + (pres ? (rang < indices.length / 2 ? 18 : -18) : 0)));
+        const yTexte = dessus ? Math.max(haut + 9, yDe(v) - 6) : Math.min(haut + h - 2, yDe(v) + 13);
+        ctx.textAlign = 'center';
+        ctx.strokeText(texte, x, yTexte);
+        ctx.fillStyle = couleurTemperature(v);
+        ctx.fillText(texte, x, yTexte);
+      }
+      ctx.restore();
+    }
+    return { yDe, champ: 'temperature_2m', couleur: (v) => couleurTemperature(v) ?? c.chaud };
   }
 
   function dessinerPrecipitations(c, y) {
@@ -690,12 +735,39 @@ export function creerFrise({ lignes = null, choix = true, onHeure = () => {} } =
     const { left } = canvas.getBoundingClientRect();
     return Math.floor((clientX - left - MARGE) / pas);
   };
-  canvas.addEventListener('pointerdown', (event) => placer(rangProche(event.clientX)));
-  canvas.addEventListener('pointermove', (event) => {
-    // Au doigt, seul un appui déplace le curseur ; la souris le déplace au survol
-    if (event.pointerType === 'touch' && !event.buttons) return;
+  // Au doigt, la lecture ne se place pas dès qu'on pose le doigt : faire défiler la page en partant de la frise la
+  // déplaçait (retour du propriétaire du 4 décembre 2026). Un toucher bref la place ; un glissé surtout horizontal
+  // la promène ; un glissé vertical fait défiler la page (`touch-action: pan-y`) sans y toucher. La souris lit au survol.
+  let doigt = null; // { x, y, lecture }
+  canvas.addEventListener('pointerdown', (event) => {
+    if (event.pointerType === 'touch') {
+      doigt = { x: event.clientX, y: event.clientY, lecture: false };
+      return;
+    }
     placer(rangProche(event.clientX));
   });
+  canvas.addEventListener('pointermove', (event) => {
+    if (event.pointerType !== 'touch') {
+      placer(rangProche(event.clientX));
+      return;
+    }
+    if (!doigt) return;
+    if (!doigt.lecture) {
+      const dx = Math.abs(event.clientX - doigt.x);
+      const dy = Math.abs(event.clientY - doigt.y);
+      if (dx < 8 || dx < dy * 1.3) return;
+      doigt.lecture = true;
+    }
+    placer(rangProche(event.clientX));
+  });
+  canvas.addEventListener('pointerup', (event) => {
+    if (event.pointerType !== 'touch' || !doigt) return;
+    const bref = !doigt.lecture && Math.hypot(event.clientX - doigt.x, event.clientY - doigt.y) < 10;
+    doigt = null;
+    if (bref) placer(rangProche(event.clientX));
+  });
+  // La page défile : le navigateur reprend le geste, la lecture ne bouge pas
+  canvas.addEventListener('pointercancel', () => { doigt = null; });
   canvas.addEventListener('keydown', (event) => {
     if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
     event.preventDefault();
