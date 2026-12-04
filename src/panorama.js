@@ -17,7 +17,7 @@ import { chargerSommets, chargerRelief, DISTANCE_MAX } from './panorama-donnees.
 import {
   passageAstre,
   angleApparent, champHorizontal, choisirDepart, choisirEtiquettes, cretesCap, leverCoucherReels, profilHorizon, trajetAstre, directionCamera, ecartCap, estVisible,
-  importanceSommet, pointA, pointCardinal, projeter, relierCretes, declinaisonMagnetique, roulisCamera, lisserCap, directionVers, surelevation3D,
+  importanceSommet, pointA, pointCardinal, projeter, relierCretes, declinaisonMagnetique, roulisCamera, lisserCap, directionVers, surelevation3D, angleMaxRelief,
 } from './panorama-calcul.js';
 import { COUCHES_BATIMENTS } from './style-montis.js';
 
@@ -36,6 +36,9 @@ const CHAMP_CAMERA_DEFAUT = 67; // degrés sur le grand côté de l'image (objec
 const ECART_NOMS = 13; // px entre deux noms inclinés voisins : ils peuvent se frôler
 const HAUTEUR_NOMS = 150; // px gardés au-dessus de la ligne des noms, sous l'en-tête
 const PAS_CRETES = 0.5; // degrés entre deux rayons des lignes de crête
+// En 3D, la carte de MapLibre est fiable jusqu'à une douzaine de kilomètres ; au-delà, elle s'aplatit et s'efface. Les
+// crêtes plus lointaines sont dessinées par Montis en silhouettes, avec la courbure de la Terre (4 décembre 2026)
+const PROCHE_3D = 12000;
 const ABSENCE_BOUSSOLE = 1500; // ms sans mesure : pas de boussole
 const SVG = 'http://www.w3.org/2000/svg';
 
@@ -170,7 +173,7 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
   racine.id = 'panorama';
   racine.innerHTML = `
     <video class="pano-video" playsinline muted autoplay hidden></video>
-    <svg class="pano-traits" aria-hidden="true"><g class="pano-cretes"></g><g class="pano-astres"></g><g class="pano-reperes"></g></svg>
+    <svg class="pano-traits" aria-hidden="true"><g class="pano-silhouettes"></g><g class="pano-cretes"></g><g class="pano-astres"></g><g class="pano-reperes"></g></svg>
     <div class="pano-etiquettes"></div>
     <header class="pano-entete">
       <button type="button" class="pano-fermer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
@@ -209,6 +212,7 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
   const video = $('.pano-video');
   const traits = $('.pano-traits');
   const calqueCretes = $('.pano-cretes');
+  const calqueSilhouettes = $('.pano-silhouettes');
   const calqueReperes = $('.pano-reperes');
   const calqueAstres = $('.pano-astres');
   const calqueEtiquettes = $('.pano-etiquettes');
@@ -548,8 +552,11 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
   }
 
   // Les lignes de crête, en chemins SVG coupés hors du champ ; plus pâles au loin
+  // Angle d'un point du relief vu des yeux : en 3D, plat de près (comme la carte), avec la courbure au loin (dessiné)
+  const angleVu = (h, d, courbure) => angleApparent(h - observateur.altitude, d, { courbure: courbure || d > PROCHE_3D });
   function dessinerCretes(vue, courbure) {
     const demi = champHorizontal(vue.champ, vue.largeur, vue.hauteur) / 2 + 2;
+    dessinerSilhouettes(vue, demi, courbure);
     for (const ligne of cretes) {
       let d = '';
       let ouvert = false;
@@ -557,7 +564,7 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
         const q = Math.abs(ecartCap(p.cap, vue.cap)) <= demi
           // Depuis les vrais yeux, ceux du calcul : en 3D, la caméra est 4 à 20 m plus haut (surelevation3D) et une crête
           // proche, vue de là, tombait loin sous l'horizon (la ligne plongeait jusqu'au premier plan)
-          ? projeter(p.cap, angleApparent(p.h - observateur.altitude, p.d, { courbure }), vue)
+          ? projeter(p.cap, angleVu(p.h, p.d, courbure), vue)
           : null;
         if (!q) {
           ouvert = false;
@@ -615,7 +622,7 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
     // Sommets à l'écran : les plus importants gardent leur place, les voisins trop proches s'effacent
     const candidats = [];
     for (const s of sommets) {
-      const p = projeter(s.cap, courbure ? s.angle : (Math.atan2(s.altitude - yeuxVue(), s.distance) * 180) / Math.PI, vue);
+      const p = projeter(s.cap, courbure || s.distance > PROCHE_3D ? s.angle : (Math.atan2(s.altitude - yeuxVue(), s.distance) * 180) / Math.PI, vue);
       if (!p || p.x < 4 || p.x > largeur - 4 || p.y < 0 || p.y > hauteur) continue;
       candidats.push({ s, x: p.x, y: p.y, importance: s === choisi ? Infinity : s.importance });
     }
@@ -728,12 +735,16 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
   }
 
   // Lignes de crête : un rayon tous les PAS_CRETES degrés, puis les crêtes voisines reliées
+  let silhouettes = [];
+  const angleProche = [];
   async function calculerCretes(signal) {
     const colonnes = [];
     for (let cap = 0; cap < 360; cap += PAS_CRETES) {
       const trouvees = cretesCap(observateur, cap, relief, { distanceMax: DISTANCE_MAX })
         .filter((c) => c.horizon || c.d >= 300); // l'horizon toujours : il donne le vrai lever des astres
       colonnes.push({ cap, cretes: trouvees });
+      // Haut du relief que montre la carte 3D dans ce cap : le bas des silhouettes lointaines
+      angleProche[Math.round(cap / PAS_CRETES)] = angleMaxRelief(observateur, cap, PROCHE_3D, relief, { courbure: false });
       await pause();
       if (signal.aborted) return;
     }
@@ -745,8 +756,58 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
       const moyenne = ligne.points.reduce((t, p) => t + p.d, 0) / ligne.points.length;
       trace.setAttribute('class', `pano-crete ${ligne.horizon ? 'horizon' : moyenne < 5000 ? 'proche' : moyenne < 25000 ? 'moyenne' : 'loin'}`);
       calqueCretes.appendChild(trace);
-      return { ...ligne, trace };
+      return { ...ligne, trace, moyenne };
     });
+    // Silhouettes des crêtes lointaines, de la plus loin à la plus proche (la plus proche couvre le bas des autres)
+    calqueSilhouettes.replaceChildren();
+    silhouettes = cretes
+      .filter((l) => l.moyenne > PROCHE_3D && l.points.length > 1)
+      .sort((a, b) => b.moyenne - a.moyenne)
+      .map((ligne) => {
+        const forme = document.createElementNS(SVG, 'path');
+        forme.setAttribute('class', 'pano-silhouette');
+        forme.style.fill = couleurLointain(ligne.moyenne);
+        calqueSilhouettes.appendChild(forme);
+        return { ligne, forme };
+      });
+  }
+
+  // Plus c'est loin, plus c'est pâle et bleuté (perspective aérienne) ; gris bleu doux vers 12 km, presque ciel au loin
+  function couleurLointain(distance) {
+    const f = Math.max(0, Math.min(1, (distance - PROCHE_3D) / (180000 - PROCHE_3D))) ** 0.7;
+    const melange = (a, b) => Math.round(a + (b - a) * f);
+    return `rgb(${melange(128, 205)}, ${melange(142, 217)}, ${melange(166, 234)})`;
+  }
+
+  // En 3D seulement : chaque crête lointaine pleine, de son sommet jusqu'à l'horizon de la carte proche
+  function dessinerSilhouettes(vue, demi, courbure) {
+    calqueSilhouettes.style.display = courbure ? 'none' : '';
+    if (courbure) return;
+    const proche = (cap) => {
+      const a = angleProche[Math.round((((cap % 360) + 360) % 360) / PAS_CRETES) % angleProche.length];
+      return Number.isFinite(a) ? a : -2;
+    };
+    for (const { ligne, forme } of silhouettes) {
+      let d = '';
+      let haut = [];
+      const fermer = () => {
+        if (haut.length > 1) {
+          const bas = haut.map(({ cap }) => projeter(cap, proche(cap), vue)).filter(Boolean).reverse();
+          d += `M${haut.map(({ q }) => `${q.x.toFixed(1)} ${q.y.toFixed(1)}`).join('L')}L${bas.map((q) => `${q.x.toFixed(1)} ${Math.max(q.y, 0).toFixed(1)}`).join('L')}Z`;
+        }
+        haut = [];
+      };
+      for (const p of ligne.points) {
+        const q = Math.abs(ecartCap(p.cap, vue.cap)) <= demi ? projeter(p.cap, angleVu(p.h, p.d, false), vue) : null;
+        if (!q) {
+          fermer();
+          continue;
+        }
+        haut.push({ cap: p.cap, q });
+      }
+      fermer();
+      forme.setAttribute('d', d);
+    }
   }
 
   // Vue du ciel sur téléphone : le panneau de la frise couvre le bas de l'écran. La perspective se centre sur la bande
@@ -946,7 +1007,9 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
     echec = null;
     sommets = [];
     cretes = [];
+    silhouettes = [];
     calqueCretes.replaceChildren();
+    calqueSilhouettes.replaceChildren();
     choisir(null);
     elements.forEach((e) => {
       e.el.remove();
