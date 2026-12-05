@@ -5572,6 +5572,7 @@ body.sur-la-lune .lune-visite.lune-jeu :is(.lune-visite-haut, .lune-visite-panne
 .espace-cible { display: grid; justify-items: center; gap: 2px; margin: 4px 0 2px; text-align: center; }
 .espace-cible strong { font-size: 21px; line-height: 1.2; letter-spacing: -0.01em; }
 .espace-cible em { color: var(--texte-2); font-size: 13px; }
+.espace-sorte { color: var(--texte-2); font-size: 14px; font-weight: 600; }
 .espace-date { margin: 0; text-align: center; }
 .espace-aide { margin: 2px 0 4px; text-align: center; }
 .bf-jeu-espace .jeux-corps, .bf-jeu-espace .bf-corps { display: grid; gap: 12px; }

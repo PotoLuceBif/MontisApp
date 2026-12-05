@@ -42,11 +42,22 @@ const chargerNomsLune = () => {
   return nomsLune;
 };
 
-// Nom d'un lieu de la Lune dans la langue de l'appli, latin à part s'il diffère
+// Nom d'un lieu de la Lune dans la langue de l'appli, latin à part s'il diffère, et ce qu'il est quand le nom ne
+// le dit pas (demande du propriétaire du 5 décembre 2026) : « Copernicus (cratère) », « Alpes lunaires
+// (montagnes) » ; les mers, golfes et monts le disent déjà
+const SORTES = { AA: 'cratere', MO: 'montagnes', RU: 'falaise', VA: 'vallee' };
+const DIT_DEJA = /(^|\s)(mont|monts|mount|mountains|vallée|valley|vallis)(\s|$)/i;
 function nomLieu(lieu) {
-  if (lieu.sorte === 'site') return { nom: lieu.nom, latin: null };
-  return nomsLieu(lieu.latin, langue());
+  if (lieu.sorte === 'site') return { nom: lieu.nom, latin: null, sorte: null };
+  const noms = nomsLieu(lieu.latin, langue());
+  const sorte = SORTES[lieu.code];
+  return { ...noms, sorte: sorte && !DIT_DEJA.test(noms.nom) ? t(`espace-jeu.sorte-${sorte}`) : null };
 }
+// « Copernicus (cratère) » : pour les choix, les résultats et la liste à revoir
+const nomComplet = (lieu) => {
+  const { nom, sorte } = nomLieu(lieu);
+  return sorte ? `${nom} (${sorte})` : nom;
+};
 const nomPlanete = (id) => t(`planete.${id}.nom`);
 
 export function creerJeuEspace(map, { fermerMenu = () => {}, ouvrirMenu = () => {} } = {}) {
@@ -279,14 +290,15 @@ export function creerJeuEspace(map, { fermerMenu = () => {}, ouvrirMenu = () => 
       this.repere?.remove();
       this.repere = null;
       this.dessiner([]);
-      const { nom, latin } = nomLieu(q.lieu);
+      const { nom, latin, sorte } = nomLieu(q.lieu);
       jeu.corps.innerHTML = `
         <p class="jeux-consigne">${t(q.lieu.sorte === 'site' ? 'espace-jeu.ou-site' : 'espace-jeu.ou-lieu')}</p>
-        <p class="espace-cible"><strong></strong>${latin && latin !== nom ? '<em></em>' : ''}</p>
+        <p class="espace-cible"><strong></strong>${sorte ? '<span class="espace-sorte"></span>' : ''}${latin && latin !== nom ? '<em></em>' : ''}</p>
         ${q.lieu.sorte === 'site' ? `<p class="note espace-date">${t('espace-jeu.site-date', { date: new Date(q.lieu.date).getFullYear() })}</p>` : ''}
         <p class="note espace-aide"></p>
         <button type="button" class="jeux-suivant principal espace-valider" disabled>${t('espace-jeu.valider')}</button>`;
       $('.espace-cible strong', jeu.corps).textContent = nom;
+      if (sorte) $('.espace-sorte', jeu.corps).textContent = `(${sorte})`;
       if ($('.espace-cible em', jeu.corps)) $('.espace-cible em', jeu.corps).textContent = latin;
       poser($('.espace-aide', jeu.corps), q.lieu.niveau === 'expert' ? 'espace-jeu.ou-aide-cachee' : 'espace-jeu.ou-aide');
       $('.espace-valider', jeu.corps).addEventListener('click', () => this.repondreOu(q));
@@ -339,8 +351,7 @@ export function creerJeuEspace(map, { fermerMenu = () => {}, ouvrirMenu = () => 
       q.choix.forEach((c) => {
         const b = document.createElement('button');
         b.type = 'button';
-        const { nom } = nomLieu(c);
-        b.textContent = nom;
+        b.textContent = nomComplet(c);
         b.dataset.id = c.id;
         b.addEventListener('click', () => this.repondreChoix(q, c.id === lieu.id, b, boite, lieu.id));
         boite.append(b);
@@ -369,7 +380,7 @@ export function creerJeuEspace(map, { fermerMenu = () => {}, ouvrirMenu = () => 
           ...(lieu.rayon > 0 ? [] : [{ type: 'Feature', properties: { couleur: juste ? COULEURS.juste : COULEURS.faux }, geometry: { type: 'Point', coordinates: [lieu.lng, lieu.lat] } }]),
         ]);
         const { nom, latin } = nomLieu(lieu);
-        boite.insertAdjacentHTML('afterend', `<div class="espace-resultat ${juste ? 'juste' : 'faux'}"><strong>${t(juste ? 'espace-jeu.bravo' : 'espace-jeu.c-etait', { nom })}</strong>${latin && latin !== nom ? `<em>${latin}</em>` : ''}${lieu.sorte === 'site' ? `<span>${t('espace-jeu.site-date', { date: new Date(lieu.date).getFullYear() })}</span>` : ''}</div>`);
+        boite.insertAdjacentHTML('afterend', `<div class="espace-resultat ${juste ? 'juste' : 'faux'}"><strong>${t(juste ? 'espace-jeu.bravo' : 'espace-jeu.c-etait', { nom: nomComplet(lieu) })}</strong>${latin && latin !== nom ? `<em>${latin}</em>` : ''}${lieu.sorte === 'site' ? `<span>${t('espace-jeu.site-date', { date: new Date(lieu.date).getFullYear() })}</span>` : ''}</div>`);
       } else {
         const id = q.id;
         boite.insertAdjacentHTML('afterend', `<div class="espace-resultat ${juste ? 'juste' : 'faux'}"><strong>${t(juste ? 'espace-jeu.bravo' : 'espace-jeu.c-etait', { nom: nomPlanete(id) })}</strong><span>${t(`planete.${id}.culture`)}</span></div>`);
@@ -533,7 +544,7 @@ export function creerJeuEspace(map, { fermerMenu = () => {}, ouvrirMenu = () => 
       const part = points / max;
       const titre = part >= 0.9 ? 'fin-etoile' : part >= 0.6 ? 'fin-bien' : 'fin-courage';
       const manques = reponses.filter((r) => r.points < 70);
-      const libelle = (r) => (r.q.lieu ? nomLieu(r.q.lieu).nom : r.q.id ? nomPlanete(r.q.id) : t(`espace-jeu.critere-${r.q.manche.critere}`));
+      const libelle = (r) => (r.q.lieu ? nomComplet(r.q.lieu) : r.q.id ? nomPlanete(r.q.id) : t(`espace-jeu.critere-${r.q.manche.critere}`));
       $('.jeux-barre-compte', barre).textContent = '';
       poser($('.jeux-barre-milieu', barre), 'jeux.meta-fin');
       jeu.corps.innerHTML = `
