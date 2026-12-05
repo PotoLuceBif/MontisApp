@@ -367,10 +367,23 @@ export function initMenu(map) {
     {
       id: 'meteo',
       onglet: true,
-      // L'onglet Météo montre tout de suite la météo d'ici, s'il n'y a rien d'autre d'ouvert dedans
+      // Une tuile = une vue (demande du propriétaire du 5 décembre 2026) : une seule vue ouverte dans le panneau ;
+      // les couches (pluie et pression, vent, webcams) restent sur la carte quand on change de vue, avec un point
+      // « Allumé » sur leur tuile et un interrupteur « Sur la carte » ; une seule couche météo colorée à la fois
+      vues: true,
+      couches: ['radar', 'vent', 'webcams'],
+      exclusives: ['radar', 'vent'],
+      // À l'ouverture : la vue laissée, sinon celle d'une couche allumée, sinon la météo d'ici
       surOuverture: () => {
         const etats = etatsParCategorie.get('meteo');
-        if (etats && !etats.some((e) => e.actif)) demarrer(etats[0]);
+        if (!etats) return;
+        const vue = vuesOuvertes.get('meteo');
+        if (vue) {
+          if (!vue.actif && !vue.couche) demarrer(vue);
+          majVues('meteo');
+          return;
+        }
+        afficherVue(etats.find((e) => e.actif && e.couche) ?? etats[0]);
       },
       titre: 'menu.meteo',
       icone: 'meteo',
@@ -521,12 +534,15 @@ export function initMenu(map) {
   function demarrer(e) {
     // Soleil et Lune : une seule section ouverte ; replier l'autre ne retire rien de la carte (ombre comprise)
     if (e.uneSection) etatsParCategorie.get(e.categorie)?.forEach((autre) => autre !== e && autre.actif && arreter(autre));
+    // Une seule couche météo colorée à la fois sur la carte : pluie et pression, ou vent
+    if (e.exclusive) etatsParCategorie.get(e.categorie)?.forEach((autre) => autre !== e && autre.exclusive && autre.actif && arreter(autre));
     suivreActivite(e, true);
     e.actif = true;
     e.ligne.classList.add('actif');
     e.ligne.setAttribute('aria-pressed', 'true');
     e.contenu.style.display = 'block';
     e.erreur.hidden = true;
+    if (e.vues) majVues(e.categorie);
     // Un outil posé sur la carte se ferme lui-même : le menu doit le savoir
     const lancer = (module) =>
       module.activer({
@@ -534,6 +550,8 @@ export function initMenu(map) {
           if (e.actif) arreter(e);
         },
         onRetour: () => ouvrirFlottant('meteo'),
+        // L'analyse du vent se règle alors dans le panneau Météo, comme les autres vues
+        dansMenu: !!e.vues,
       });
     if (e.def.instance) {
       lancer(e.def.instance);
@@ -571,6 +589,32 @@ export function initMenu(map) {
     e.ligne.setAttribute('aria-pressed', 'false');
     e.contenu.style.display = 'none';
     e.def.instance?.desactiver();
+    if (e.vues) majVues(e.categorie);
+  }
+
+  // ---------- Vues de Météo : une tuile = une vue ----------
+  const vuesOuvertes = new Map(); // catégorie → état de la vue ouverte
+  function afficherVue(e) {
+    const avant = vuesOuvertes.get(e.categorie);
+    vuesOuvertes.set(e.categorie, e);
+    // Une vue sans couche (la météo d'ici) n'a rien à laisser sur la carte : elle s'arrête quand on la quitte
+    if (avant && avant !== e && avant.actif && !avant.couche) arreter(avant);
+    if (!e.actif) demarrer(e);
+    majVues(e.categorie);
+  }
+  function majVues(categorie) {
+    const vue = vuesOuvertes.get(categorie);
+    for (const e of etatsParCategorie.get(categorie) ?? []) {
+      const ouverte = e === vue;
+      e.ligne.classList.toggle('actif', ouverte);
+      e.ligne.setAttribute('aria-pressed', String(ouverte));
+      e.ligne.classList.toggle('allume', e.actif && e.couche);
+      e.contenu.style.display = ouverte ? 'block' : 'none';
+      if (e.corps) e.corps.hidden = e.couche && !e.actif;
+      if (e.eteinte) e.eteinte.hidden = !e.couche || e.actif;
+      e.interrupteur?.setAttribute('aria-checked', String(e.actif));
+      e.interrupteur?.classList.toggle('actif', e.actif);
+    }
   }
 
   const activiteSauvee = lire('menu-activite', null);
@@ -608,7 +652,8 @@ export function initMenu(map) {
     }
     if (panneau.hidden) basculeurs.get(categorie)();
     reduirePanneau(panneau, false);
-    if (!etat.actif) demarrer(etat);
+    if (etat.vues) afficherVue(etat);
+    else if (!etat.actif) demarrer(etat);
     // Le réglage demandé en haut du panneau (appui sur une pastille de couche)
     // (ou sa partie, quand le module en a : éléments de la carte dans « Avancé » du fond)
     const cible = (section && etat.def.instance?.ouvrirSection?.(section)) || etat.ligne;
@@ -750,15 +795,47 @@ export function initMenu(map) {
       erreur.className = 'menu-erreur';
       erreur.hidden = true;
       contenu.appendChild(erreur);
-      def.quandCharge((module) => contenu.appendChild(module.panneau));
+      const etat = { def, ligne, contenu, erreur, actif: false, demande: 0, exclusif: categorie.exclusif, uneSection: categorie.uneSection, categorie: categorie.id };
+      if (categorie.vues) {
+        // Entête de la vue : son nom, et pour une couche l'interrupteur « Sur la carte » ; éteinte, la vue le dit
+        etat.vues = true;
+        etat.couche = !!categorie.couches?.includes(def.id);
+        etat.exclusive = !!categorie.exclusives?.includes(def.id);
+        const tete = document.createElement('div');
+        tete.className = 'meteo-vue-tete';
+        const nom = document.createElement('strong');
+        poser(nom, def.labelCle);
+        tete.append(nom);
+        if (etat.couche) {
+          const interrupteur = document.createElement('button');
+          interrupteur.type = 'button';
+          interrupteur.className = 'meteo-vue-carte';
+          interrupteur.setAttribute('role', 'switch');
+          interrupteur.innerHTML = `<span ${ti('meteo.sur-la-carte')}>${t('meteo.sur-la-carte')}</span><i class="interrupteur" aria-hidden="true"></i>`;
+          interrupteur.addEventListener('click', () => (etat.actif ? arreter(etat) : demarrer(etat)));
+          tete.append(interrupteur);
+          etat.interrupteur = interrupteur;
+          etat.eteinte = poser(document.createElement('p'), 'meteo.vue-eteinte');
+          etat.eteinte.className = 'meteo-vue-eteinte';
+          etat.eteinte.hidden = true;
+        }
+        etat.corps = document.createElement('div');
+        etat.corps.className = 'meteo-vue-corps';
+        contenu.prepend(...[tete, etat.eteinte, etat.corps].filter(Boolean));
+        def.quandCharge((module) => etat.corps.appendChild(module.panneau));
+      } else {
+        def.quandCharge((module) => contenu.appendChild(module.panneau));
+      }
 
       bloc.append(ligne, contenu);
       vue.appendChild(bloc);
-
-      const etat = { def, ligne, contenu, erreur, actif: false, demande: 0, exclusif: categorie.exclusif, uneSection: categorie.uneSection, categorie: categorie.id };
       etats.push(etat);
 
       ligne.addEventListener('click', () => {
+        if (etat.vues) {
+          afficherVue(etat);
+          return;
+        }
         if (etat.actif) {
           arreter(etat);
           if (categorie.exclusif) ecrire('menu-activite', null);

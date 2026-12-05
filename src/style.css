@@ -5165,6 +5165,19 @@ body.bande-ouverte .maplibregl-ctrl-bottom-right { margin-bottom: 76px; }
 .outil-rapide-panneau #menu-vue-meteo .menu-ligne.actif { border-color: var(--accent); background: var(--accent-doux); color: var(--accent); box-shadow: none; }
 .outil-rapide-panneau #menu-vue-meteo .menu-ligne:active { transform: scale(0.96); }
 #menu-vue-meteo .menu-contenu { grid-column: 1 / -1; padding: 4px 0 2px; animation: vue-entree 0.24s var(--glisse); }
+/* Vues de Météo (5 décembre 2026) : entête de la vue (nom, interrupteur « Sur la carte »), point « Allumé » sur la tuile */
+.meteo-vue-tete { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 2px 0 10px; }
+.meteo-vue-tete strong { font-size: 15px; }
+.meteo-vue-carte { display: inline-flex; min-height: 40px; align-items: center; gap: 9px; padding: 0 4px 0 12px; border: 1px solid var(--bord); border-radius: 999px; background: var(--surface-2); color: var(--texte-2); font: 600 12.5px var(--police); cursor: pointer; }
+.meteo-vue-carte.actif { border-color: color-mix(in srgb, var(--accent) 55%, var(--bord)); color: var(--texte); }
+.meteo-vue-carte .interrupteur { transform: scale(.85); }
+.meteo-vue-carte.actif .interrupteur { background: var(--accent); box-shadow: none; }
+.meteo-vue-carte.actif .interrupteur::after { transform: translateX(18px); background: var(--accent-texte); }
+.meteo-vue-eteinte { margin: 0 0 8px; padding: 12px; border: 1px dashed var(--bord); border-radius: 12px; color: var(--texte-2); font-size: 12.5px; line-height: 1.45; }
+.meteo-vue-eteinte[hidden], .meteo-vue-corps[hidden] { display: none; }
+/* Toutes les tuiles de la même hauteur, que leur nom tienne sur une ligne ou deux */
+.outil-rapide-panneau #menu-vue-meteo .menu-ligne { position: relative; align-self: stretch; justify-content: flex-start; }
+.outil-rapide-panneau #menu-vue-meteo .menu-ligne.allume::before { content: ''; position: absolute; top: 7px; right: 7px; width: 8px; height: 8px; border-radius: 50%; background: #3ddc84; box-shadow: 0 0 0 2px var(--surface); }
 @media (prefers-reduced-motion: reduce) { #menu-vue-meteo .menu-contenu { animation: none; } }
 #menu-tiroir #menu-vue-activites .menu-ligne { padding-inline: 2px; font-size: 11.5px; letter-spacing: -0.01em; }
 
