@@ -4265,7 +4265,19 @@ body.sur-la-lune .lune-visite .lune-visite-panneau.bf { display: grid !important
 .jeux-carte.jeux-tuile { flex-direction: column; justify-content: center; gap: 8px; min-height: 96px; padding: 12px 4px 10px; text-align: center; }
 .jeux-tuile .jeux-carte-icone { flex: 0 0 auto; width: 44px; height: 44px; }
 .jeux-tuile strong { font-size: 12.5px; font-weight: 700; line-height: 1.2; }
-#menu-vue-jeux .menu-module > .menu-ligne { display: none; }
+/* Jeux : deux thèmes en tuiles (Géographie, Espace), un seul ouvert dessous (5 décembre 2026) */
+#menu-vue-jeux { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; align-items: start; }
+#menu-vue-jeux > :not(.menu-module) { grid-column: 1 / -1; }
+#menu-vue-jeux .menu-module { display: contents; }
+#menu-tiroir #menu-vue-jeux .menu-ligne {
+  grid-row: 2; display: flex; align-items: center; gap: 10px; min-height: 58px; padding: 8px 12px;
+  border: 1px solid color-mix(in srgb, var(--bord) 82%, var(--accent) 18%); border-radius: 14px;
+  background: var(--surface-2); box-shadow: none; font: 650 14px var(--police);
+}
+#menu-tiroir #menu-vue-jeux .menu-ligne::after { content: none; }
+#menu-tiroir #menu-vue-jeux .menu-ligne > .icone-activite { width: 38px; height: 38px; flex: none; }
+#menu-tiroir #menu-vue-jeux .menu-ligne.actif { border-color: var(--accent); background: var(--accent-doux); color: var(--accent); }
+#menu-vue-jeux .menu-contenu { grid-row: 3; grid-column: 1 / -1; padding: 6px 2px 4px; animation: vue-entree 0.24s var(--glisse); }
 .jeux-carte-record[hidden] { display: none; }
 .jeux-carte-fleche { flex: 0 0 18px; width: 18px; height: 18px; fill: none; stroke: var(--texte-2); stroke-width: 2; }
 .jeux-retour-cartes {
@@ -5546,6 +5558,50 @@ body.panorama-ciel #outil-rapide-panneau-ciel.frise-seule .menu-vue > :not(.ciel
 body.panorama-ciel #outil-rapide-panneau-ciel.frise-seule:not(.reduit) > .outil-rapide-entete::before { content: none; }
 body.panorama-ciel #outil-rapide-panneau-ciel.frise-seule .ciel-entete { margin-bottom: 0; padding-bottom: 0; border-bottom: 0; }
 body.panorama-ciel #outil-rapide-panneau-ciel.frise-seule .menu-vue { padding-bottom: 0; }
+
+/* ===== Jeu Espace (5 décembre 2026) ===== */
+/* Sur la Lune, le panneau de la partie passe au-dessus du globe lunaire ; la visite cache ses propres commandes */
+.bf.bf-jeu-espace { z-index: 45; }
+.bf-jeu-espace .bf-entete { display: none; }
+/* Plus fort que la règle qui force le panneau de la Lune sur téléphone (body.sur-la-lune …) */
+body.sur-la-lune .lune-visite.lune-jeu :is(.lune-visite-haut, .lune-visite-panneau.bf) { display: none !important; }
+/* Pendant le jeu, ni la Terre ni le soleil dessinés dans le ciel lunaire : ils brouillaient le plateau */
+.lune-visite.lune-jeu .lune-ciel { display: none !important; }
+.espace-jeux .espace-tuiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.espace-barre-points { color: var(--accent); font-weight: 700; font-variant-numeric: tabular-nums; }
+.espace-cible { display: grid; justify-items: center; gap: 2px; margin: 4px 0 2px; text-align: center; }
+.espace-cible strong { font-size: 21px; line-height: 1.2; letter-spacing: -0.01em; }
+.espace-cible em { color: var(--texte-2); font-size: 13px; }
+.espace-date { margin: 0; text-align: center; }
+.espace-aide { margin: 2px 0 4px; text-align: center; }
+.bf-jeu-espace .jeux-corps, .bf-jeu-espace .bf-corps { display: grid; gap: 12px; }
+.espace-valider:disabled { opacity: 0.45; cursor: default; }
+.espace-resultat { display: grid; gap: 4px; padding: 12px 14px; border: 1px solid var(--bord); border-left-width: 4px; border-radius: 12px; background: var(--surface-2); font-size: 13px; line-height: 1.45; }
+.espace-resultat.juste { border-left-color: #3ddc97; }
+.espace-resultat.faux { border-left-color: #ff5c7a; }
+.espace-resultat strong { display: flex; justify-content: space-between; gap: 8px; font-size: 15px; }
+.espace-resultat strong span { color: var(--accent); font-variant-numeric: tabular-nums; }
+.espace-resultat em { color: var(--texte-2); }
+.espace-resultat > span { color: var(--texte-2); }
+.espace-planete { display: grid; min-height: 150px; place-items: center; }
+.espace-planete:empty { display: none; }
+.espace-planete-image { display: block; filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.45)); }
+.espace-indice { margin: 0; padding: 14px; border: 1px dashed color-mix(in srgb, var(--accent) 45%, var(--bord)); border-radius: 12px; font-size: 15px; font-weight: 600; line-height: 1.45; text-align: center; }
+/* Ranger : les places numérotées en haut, les planètes à toucher dessous */
+.espace-ordre { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; margin: 0; padding: 0; list-style: none; counter-reset: place; }
+.espace-ordre li { position: relative; display: grid; min-height: 96px; place-items: center; border: 1px solid var(--bord); border-radius: 12px; background: var(--surface-2); counter-increment: place; }
+.espace-ordre li::before { content: counter(place); position: absolute; top: 4px; left: 7px; color: var(--texte-2); font-size: 11px; font-weight: 700; }
+.espace-ordre li.vide { border-style: dashed; background: transparent; }
+.espace-ordre li.juste { border-color: #3ddc97; background: rgba(61, 220, 151, 0.14); }
+.espace-ordre li.faux { border-color: #ff5c7a; background: rgba(255, 92, 122, 0.14); }
+.espace-a-ranger { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; min-height: 0; }
+.espace-planete-bouton { display: grid; justify-items: center; gap: 3px; min-width: 64px; min-height: 88px; padding: 6px 4px; border: 0; border-radius: 12px; background: transparent; color: var(--texte); font: 650 11.5px/1.2 var(--police); cursor: pointer; }
+.espace-a-ranger .espace-planete-bouton { border: 1px solid var(--bord); background: var(--surface-2); }
+.espace-planete-bouton:active { transform: scale(0.96); }
+.espace-ordre-juste { display: grid; gap: 2px; margin: 4px 0 0; padding-left: 20px; color: var(--texte-2); }
+.espace-ordre-juste b { color: var(--texte); }
+.espace-manques { display: flex; flex-wrap: wrap; gap: 6px; }
+.espace-manques span { padding: 4px 10px; border: 1px solid var(--bord); border-radius: 999px; font-size: 12.5px; }
 
 /* Modes de jeu dans la DA des logos (25 novembre 2026) : carré bleu nuit, contour cyan-magenta, dessin blanc */
 .jeux-carte-icone, .jeux-carte-icone:is(.jeux-carte-drapeaux, .jeux-carte-capitales, .jeux-carte-liste, .jeux-carte-ou, .jeux-carte-revision, .jeux-carte-fiches) {

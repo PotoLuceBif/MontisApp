@@ -1289,6 +1289,30 @@ const ECRANS = [
   { nom: 'traces-exemple', actions: [module('sorties'), importerExemple, (p) => p.waitForTimeout(4000), toucherFriseSortie(0.5), defiler('.bf-sortie .traces-canaux')] },
   { nom: 'traces-parcours', actions: [parcoursEnregistre, module('parcours'), attendre('.traces-liste')] },
   // Jeux (lot P.4a) : les questions sont tirées au hasard, chaque série montre d'autres pays
+  // Jeu Espace (5 décembre 2026) : accueil, réglages, partie sur la Lune, planètes
+  ...(() => {
+    const jouer = (mode, niveau = 'decouverte') => [module('espace'), attendre('.espace-jeux .jeux-tuile'), clic(`.espace-jeux .jeux-tuile[data-mode="${mode}"]`), clic(`.espace-jeux [data-choix="niveau"] [data-valeur="${niveau}"]`), clic('.espace-jeux .jeux-jouer')];
+    // Un appui au milieu du disque lunaire, au-dessus du panneau de la partie (en bas sur téléphone, à gauche sur ordinateur)
+    const toucherLune = async (page) => {
+      const point = await page.evaluate(() => {
+        const p = document.querySelector('.bf-jeu-espace').getBoundingClientRect();
+        return innerWidth < 700 ? { x: innerWidth / 2 + 30, y: (70 + p.top) / 2 } : { x: (p.right + innerWidth) / 2 + 40, y: innerHeight / 2 - 20 };
+      });
+      await page.mouse.click(point.x, point.y);
+    };
+    return [
+      { nom: 'jeux-espace', actions: [module('espace'), attendre('.espace-jeux .jeux-tuile'), (p) => p.waitForTimeout(800)] },
+      { nom: 'jeux-espace-options', actions: [module('espace'), attendre('.espace-jeux .jeux-tuile'), clic('.espace-jeux .jeux-tuile[data-mode="ou"]'), (p) => p.waitForTimeout(800)] },
+      { nom: 'jeux-espace-ou', actions: [...jouer('ou'), attendre('.bf-jeu-espace .espace-cible'), (p) => p.waitForTimeout(9000)] },
+      { nom: 'jeux-espace-ou-reponse', actions: [...jouer('ou'), attendre('.bf-jeu-espace .espace-cible'), (p) => p.waitForTimeout(8000), toucherLune, (p) => p.waitForTimeout(800), clic('.bf-jeu-espace .espace-valider'), (p) => p.waitForTimeout(4000)] },
+      { nom: 'jeux-espace-quel', actions: [...jouer('quel', 'explorateur'), attendre('.bf-jeu-espace .espace-choix button'), (p) => p.waitForTimeout(9000)] },
+      { nom: 'jeux-espace-quel-reponse', actions: [...jouer('quel', 'explorateur'), attendre('.bf-jeu-espace .espace-choix button'), (p) => p.waitForTimeout(8000), clic('.bf-jeu-espace .espace-choix button'), (p) => p.waitForTimeout(3000)] },
+      { nom: 'jeux-espace-planete', actions: [...jouer('planete'), attendre('.bf-jeu-espace .espace-planete-image'), (p) => p.waitForTimeout(4000)] },
+      { nom: 'jeux-espace-planete-indice', actions: [...jouer('planete', 'expert'), attendre('.bf-jeu-espace .espace-indice'), clic('.bf-jeu-espace .espace-choix button'), (p) => p.waitForTimeout(3500)] },
+      { nom: 'jeux-espace-ranger', actions: [...jouer('ranger', 'explorateur'), attendre('.bf-jeu-espace .espace-a-ranger button'), clic('.bf-jeu-espace .espace-a-ranger button'), (p) => p.waitForTimeout(3000)] },
+      { nom: 'jeux-espace-ranger-reponse', actions: [...jouer('ranger'), attendre('.bf-jeu-espace .espace-a-ranger button'), clic('.bf-jeu-espace .espace-a-ranger button'), clic('.bf-jeu-espace .espace-a-ranger button'), clic('.bf-jeu-espace .espace-a-ranger button'), clic('.bf-jeu-espace .espace-valider'), (p) => p.waitForTimeout(3000)] },
+    ];
+  })(),
   { nom: 'jeux', actions: [module('quiz-pays'), attendre('.jeux-zones small:not(:empty)'), defiler('.menu-ligne[data-module="quiz-pays"]')] },
   { nom: 'jeux-options', actions: [module('quiz-pays'), attendre('.jeux-zones small:not(:empty)'), clic('.jeux-carte[data-mode="capitales"]'), (p) => p.waitForTimeout(800)] },
   { nom: 'jeux-drapeaux', actions: [module('quiz-pays'), attendre('.jeux-jouer'), clic('.jeux-carte[data-mode="drapeaux"]'), clic('[data-choix="sens"] [data-valeur="drapeau"]'), clic('[data-choix="niveau"] [data-valeur="choix"]'), clic('.jeux-jouer'), attendre('.bf-jeu .jeux-choix'), (p) => p.waitForTimeout(3000)] },

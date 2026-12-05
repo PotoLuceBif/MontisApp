@@ -60,18 +60,20 @@ const etiquette = (police) => ['format',
 ];
 
 // `instant` : moment de départ du temps réel (celui de Soleil et Lune quand on vient de là)
-export function visiterLune(mapTerre, { instant = Date.now() } = {}) {
+// `jeu` (jeu Espace, 5 décembre 2026) : la Lune sert de plateau. Ni noms ni sites (ils donneraient les réponses),
+// ni panneau ni recherche, toujours entièrement éclairée ; `jeu.surQuitter()` prévient le jeu quand on repart
+export function visiterLune(mapTerre, { instant = Date.now(), jeu = null } = {}) {
   if (visite) return visite;
   ajouterProtocoleLune();
   // Caméra de la Terre au départ, rétablie au retour (la Terre recule pendant la transition)
   const cameraTerre = {
     center: mapTerre.getCenter(), zoom: mapTerre.getZoom(), bearing: mapTerre.getBearing(), pitch: mapTerre.getPitch(),
   };
-  const eclairage = () => lire('lune-visite-eclairage', 'eclairee');
+  const eclairage = () => (jeu ? 'eclairee' : lire('lune-visite-eclairage', 'eclairee'));
   let moment = instant;
 
   const racine = document.createElement('div');
-  racine.className = 'lune-visite';
+  racine.className = jeu ? 'lune-visite lune-jeu' : 'lune-visite';
   racine.setAttribute('role', 'dialog');
   racine.innerHTML = `
     <div class="lune-visite-carte"></div>
@@ -862,7 +864,10 @@ export function visiterLune(mapTerre, { instant = Date.now() } = {}) {
   majVues();
   // Arrivée : la Terre recule (sans passer en mode espace, qui éteindrait les couches), fondu enchaîné, puis la
   // Lune grandit jusqu'à la vue « La Lune vue de la Terre », avec la phase du moment
-  if (eclairage() !== 'reel') ecrire('lune-visite-eclairage', 'reel');
+  if (!jeu && eclairage() !== 'reel') ecrire('lune-visite-eclairage', 'reel');
+  if (jeu) {
+    map.once('load', () => ['lieux', 'sites-point', 'sites-nom'].forEach((id) => map.getLayer(id) && map.setLayoutProperty(id, 'visibility', 'none')));
+  }
   const debut = Date.now();
   const DUREE_RECUL = mouvementReduit() ? 0 : 650;
   if (DUREE_RECUL) mapTerre.easeTo({ zoom: zoomRecul(cameraTerre.zoom), duration: DUREE_RECUL, easing: (x) => x * (2 - x) });
@@ -900,6 +905,7 @@ export function visiterLune(mapTerre, { instant = Date.now() } = {}) {
   async function quitter() {
     if (partie) return;
     partie = true;
+    jeu?.surQuitter?.();
     interrompre();
     fermerBulle();
     fermerRetour();
