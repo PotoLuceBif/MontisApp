@@ -12,7 +12,9 @@ import { ZOOM_MIN_PORTEES } from './ombre-calcul.js';
 import { adresseTuilesOmbre, ajouterProtocoleOmbre, eclairer, PEINTURE_OMBRAGE } from './ombre-couches.js';
 import { creerReglageSoleil } from './soleil-reglage.js';
 import { creerSoleilCiel } from './soleil-ciel.js';
-import { afficherPentesExposees, ZOOM_MIN_PENTES } from './pentes-couche.js';
+import { afficherPentesExposees, ajouterProtocole as ajouterProtocolePentes, ZOOM_MIN_PENTES } from './pentes-couche.js';
+import { COULEURS_PENTE, SEUILS_PENTE } from './pente-calcul.js';
+import { zoneCouvre } from './fonds-calcul.js';
 
 const SOURCE_PISTES = 'visite-pistes';
 const SOURCE_MASQUE = 'visite-masque';
@@ -53,6 +55,11 @@ const SATELLITE = { id: 'satellite', cle: 'visite.satellite', source: SOURCE_SAT
 const FONDS_SKI = [{ id: 'defaut', cle: 'visite.blanc' }, SATELLITE];
 // Bike parks : la carte Montis, ou la photo (demande du propriétaire du 24 novembre 2026)
 const FONDS_BIKEPARK = [{ id: 'montis', cle: 'visite.montis' }, SATELLITE];
+// Couleurs de l'IGN (France) ; ailleurs, les pentes calculées par Montis et leurs couleurs (pente-calcul.js)
+const CLASSES_PENTES_MONTIS = SEUILS_PENTE.map((seuil, i) => [
+  i < SEUILS_PENTE.length - 1 ? `${seuil}-${SEUILS_PENTE[i + 1]}°` : 'visite.45-plus',
+  `rgb(${COULEURS_PENTE[seuil].join(', ')})`,
+]);
 const CLASSES_PENTES = [
   ['30-35°', '#f7e600'],
   ['35-40°', '#f5801f'],
@@ -64,7 +71,8 @@ const ICONE_SOLEIL = '<svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12
 // Ombre du soleil pendant la visite : même mécanique que Carte › Relief (ombres.js)
 const COUCHE_OMBRE_SOLEIL = 'visite-ombre-soleil';
 const SOURCE_OMBRE_PORTEE = 'visite-ombre-portee';
-const ICONE_PENTES = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 19h18L6.5 5 3 19Z"/><path d="M11.5 19a7 7 0 0 0-1.4-4.2"/></svg>';
+// Triangle décalé vers le haut et la droite : son angle droit à gauche le faisait paraître décentré
+const ICONE_PENTES = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3.8 18h18L7.3 4 3.8 18Z"/><path d="M12.3 18a7 7 0 0 0-1.4-4.2"/></svg>';
 // Sous un fond en image, le décor dessiné ferait double emploi
 const COUCHES_DECOR = {
   satellite: ['visite-forets', 'visite-eau', 'visite-ombrage', 'visite-batiments', 'visite-routes'],
@@ -522,6 +530,12 @@ export function creerVisiteStation(map, {
   let popup = null;
   let courbesVisibles = lire(CLES.courbes, true);
   let pentesVisibles = lire(CLES.pentes, false);
+  // Pentes de l'IGN en France seulement (hors de France, ses tuiles manquent : le bouton ne montrait rien) ;
+  // ailleurs, celles que Montis calcule sur le relief, dès le zoom 11
+  let pentesIgn = true;
+  let zonesPays = null;
+  const chargerZonesPays = () => (zonesPays ? Promise.resolve() : import('./fonds-zones.js').then((m) => { zonesPays = m.ZONES_PAYS; }, () => {}));
+  let optionsPentes = null; // { bouton, legende } de la fiche affichée
   let ombresVisibles = lire(CLES.ombres, false);
   let zonesBulletin = null; // pentes du bulletin d'avalanche, le temps de la visite de cette station
   let adresseOmbre = null;
@@ -611,14 +625,28 @@ export function creerVisiteStation(map, {
     const cadreCarte = cadreAutour(limitesPistes, RAYON_CARTE_M + MARGE_TUILES_M);
     Object.keys(SOURCES_LIMITEES).forEach((id) => copierSource(id, cadre, cadreCarte));
     map.addSource(SOURCE_MASQUE, { type: 'geojson', data: donneesMasque(contourAutour(limitesPistes, RAYON_CARTE_M)) });
-    map.addSource(SOURCE_PENTES, {
-      type: 'raster',
-      tiles: [URL_PENTES],
-      tileSize: 256,
-      maxzoom: 17,
-      bounds: cadre,
-      attribution: t('visite.pentes-attribution'),
-    });
+    const [ouest, sud, est, nord] = cadre;
+    pentesIgn = !zonesPays || zoneCouvre('FR', (ouest + est) / 2, (sud + nord) / 2, { zones: zonesPays });
+    if (pentesIgn) {
+      map.addSource(SOURCE_PENTES, {
+        type: 'raster',
+        tiles: [URL_PENTES],
+        tileSize: 256,
+        maxzoom: 17,
+        bounds: cadre,
+        attribution: t('visite.pentes-attribution'),
+      });
+    } else {
+      ajouterProtocolePentes();
+      map.addSource(SOURCE_PENTES, {
+        type: 'raster',
+        tiles: ['montis-pente://pentes/{z}/{x}/{y}'],
+        tileSize: 256,
+        minzoom: ZOOM_MIN_PENTES,
+        maxzoom: 13,
+        bounds: cadre,
+      });
+    }
     map.addSource(SOURCE_PISTES, {
       type: 'geojson',
       data: donnees,
@@ -762,7 +790,7 @@ export function creerVisiteStation(map, {
 
   // Charge les pistes avant de toucher à la carte : en cas d'échec, rien n'a changé
   async function charger(idStation) {
-    const reponse = await fetch(new URL(`${dossier}/${idStation}.json`, window.location.origin).href);
+    const [reponse] = await Promise.all([fetch(new URL(`${dossier}/${idStation}.json`, window.location.origin).href), chargerZonesPays()]);
     if (!reponse.ok) throw new Error(`HTTP ${reponse.status}`);
     return reponse.json();
   }
@@ -885,12 +913,32 @@ export function creerVisiteStation(map, {
     appliquerFondVisite();
   }
 
+  // Le bouton Pentes et sa légende disent ce qui se voit : éteints tant que les pentes du bulletin les remplacent
+  function majBoutonPentes() {
+    if (!optionsPentes) return;
+    const visibles = pentesVisibles && !zonesBulletin;
+    optionsPentes.bouton.setAttribute('aria-pressed', String(visibles));
+    optionsPentes.legende.hidden = !visibles;
+  }
+
   function afficherPentes(visibles) {
     pentesVisibles = visibles;
     ecrire(CLES.pentes, visibles);
+    // Pentes et pentes du bulletin ne vont pas ensemble : allumer les unes éteint les autres
+    if (visibles && zonesBulletin) {
+      zonesBulletin = null;
+      appliquerPentesBulletin();
+      document.querySelectorAll('.bulletin-carte[aria-pressed="true"]').forEach((bouton) => {
+        bouton.setAttribute('aria-pressed', 'false');
+        bouton.textContent = t('bulletin.carte-voir');
+      });
+    }
     if (enCours && map.getLayer('visite-pentes')) {
       map.setLayoutProperty('visite-pentes', 'visibility', visibles && !zonesBulletin ? 'visible' : 'none');
+      // Les pentes calculées ne se dessinent qu'à partir du zoom 11 : on s'en rapproche
+      if (visibles && !pentesIgn && map.getZoom() < ZOOM_MIN_PENTES) map.easeTo({ zoom: ZOOM_MIN_PENTES + 0.3, duration: 900 });
     }
+    majBoutonPentes();
   }
 
   // ---------- Pentes du bulletin d'avalanche ----------
@@ -905,6 +953,7 @@ export function creerVisiteStation(map, {
   function afficherPentesBulletin(zones) {
     zonesBulletin = zones?.length ? zones : null;
     appliquerPentesBulletin();
+    majBoutonPentes();
     // Sur téléphone, la visite cadre souvent plus loin que le zoom de calcul des pentes
     if (zonesBulletin && enCours && map.getZoom() < ZOOM_MIN_PENTES) map.easeTo({ zoom: ZOOM_MIN_PENTES + 0.3, duration: 900 });
   }
@@ -999,8 +1048,7 @@ export function creerVisiteStation(map, {
 
     const legende = document.createElement('div');
     legende.className = 'ski-pentes-legende';
-    legende.hidden = !pentesVisibles;
-    CLASSES_PENTES.forEach(([libelle, couleur]) => {
+    (pentesIgn ? CLASSES_PENTES : CLASSES_PENTES_MONTIS).forEach(([libelle, couleur]) => {
       const entree = document.createElement('span');
       entree.className = 'ski-niveaux-entree';
       const pastille = document.createElement('i');
@@ -1010,9 +1058,11 @@ export function creerVisiteStation(map, {
     });
     const pentes = creerBoutonCalque(ICONE_PENTES, t('visite.pentes'), t('visite.pentes-aide'), pentesVisibles, (coche) => {
       afficherPentes(coche);
-      legende.hidden = !coche;
       surChangement();
     });
+    pentes.classList.add('visite-option-pentes');
+    optionsPentes = { bouton: pentes, legende };
+    majBoutonPentes();
 
     preparerOmbres();
     reglageSoleil.element.hidden = !ombresVisibles;

@@ -2784,6 +2784,122 @@ body:has(#menu-tiroir.ouvert) .visite-retour { display: none; }
 }
 .dialogue-boutons { display: grid; gap: 8px; }
 .dialogue-boutons .para-bouton { min-height: 42px; font-size: 13px; }
+/* ===== Pluie dans les 2 heures et légende du radar (4 décembre 2026) ===== */
+.pluie-heure { display: grid; gap: 6px; margin-bottom: 12px; padding: 12px; border: 1px solid var(--bord); border-radius: 12px; background: var(--surface-2); }
+.pluie-heure-tete { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.pluie-heure-tete strong { font-size: 13px; }
+.pluie-heure-tete span { color: var(--texte-2); font-size: 11.5px; }
+.pluie-heure-phrase { margin: 0; color: var(--texte); font-size: 13px; font-weight: 600; line-height: 1.4; }
+.pluie-heure-barres { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; align-items: end; gap: 3px; height: 40px; padding-bottom: 2px; border-bottom: 1px solid var(--bord); }
+.pluie-heure-barres:empty, .pluie-heure-heures:empty { display: none; }
+.pluie-heure-barre { height: calc(var(--h, 0) * 100%); min-height: 2px; border-radius: 3px 3px 0 0; background: color-mix(in srgb, var(--texte-2) 25%, transparent); }
+.pluie-heure-barre.faible { background: #00a3e0; }
+.pluie-heure-barre.moderee { background: #ffaa00; }
+.pluie-heure-barre.forte { background: #e0301e; }
+.pluie-heure-barre.neige { background: #9fdfff; }
+.pluie-heure-barre.neige.moderee { background: #5f9fff; }
+.pluie-heure-barre.neige.forte { background: #2f6fff; }
+.pluie-heure-heures { display: flex; justify-content: space-between; color: var(--texte-2); font-size: 11px; font-variant-numeric: tabular-nums; }
+.radar-legende { display: flex; flex-wrap: wrap; gap: 6px 12px; color: var(--texte-2); font-size: 11.5px; }
+.radar-legende span { display: inline-flex; align-items: center; gap: 5px; }
+.radar-legende i { width: 22px; height: 8px; border-radius: 4px; }
+
+/* ===== Carte de pression (lot 4.6) ===== */
+.pression { display: grid; min-width: 0; gap: 12px; }
+.pression[hidden], .radar-panneau[hidden] { display: none; }
+.cartes-meteo { display: grid; min-width: 0; gap: 12px; }
+.pression-legende { display: grid; gap: 6px; }
+.pression .vent-temps-heure { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.pression-lecture-bouton {
+  display: inline-flex; min-height: 36px; align-items: center; gap: 6px; margin-left: auto; padding: 0 12px; border: 1px solid var(--bord); border-radius: 10px;
+  background: var(--surface-2); color: var(--texte); font: 600 12.5px var(--police); cursor: pointer;
+}
+.pression-lecture-bouton[aria-pressed='true'] { border-color: var(--accent); background: var(--accent-doux); }
+.pression-lecture-bouton svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+/* Pendant la carte de pression, la Terre est tout éclairée : le choix d'éclairage de la vue d'espace s'efface */
+body.pression-active .eclairage-globe { display: none; }
+.pression-legende-titre { color: var(--texte-2); font-size: 12px; font-weight: 600; }
+.pression-degrade { height: 12px; border-radius: 6px; }
+.pression-bornes { position: relative; height: 14px; color: var(--texte-2); font-size: 11px; font-variant-numeric: tabular-nums; }
+.pression-bornes span { position: absolute; transform: translateX(-50%); }
+.pression-bornes span:first-child { transform: none; }
+.pression-bornes span:last-child { transform: translateX(-100%); }
+.pression-cles { display: flex; flex-wrap: wrap; gap: 14px; color: var(--texte-2); font-size: 12px; }
+.pression-cles b { margin-right: 3px; font-size: 14px; }
+.pression-lecture { margin: 0; color: var(--texte); font-size: 12.5px; line-height: 1.45; }
+.pression-lecture:empty, .pression-statut:empty { display: none; }
+.pression-statut { margin: 0; color: var(--texte-2); font-size: 12px; }
+.pression-statut.erreur { color: #e05b67; }
+.mini-pression { display: inline-block; width: 22px; height: 8px; border-radius: 4px; }
+
+/* ===== Webcams (lot 4.4) ===== */
+.repere-seul.webcam-pin { pointer-events: auto; cursor: pointer; }
+.webcam-groupe { padding: 0; border: 0; background: none; cursor: pointer; }
+.webcams-panneau { display: grid; min-width: 0; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.webcams-statut { margin: 0; color: var(--texte-2); font-size: 12px; line-height: 1.5; }
+.webcams-statut.erreur { color: #e05b67; }
+.webcams-sous-titre, .webcam-bloc-titre { margin: 0; color: var(--texte-2); font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.webcam-credit { margin: 0; color: var(--texte-2); font-size: 11px; line-height: 1.45; }
+.webcam-credit a { color: var(--accent); }
+.webcam-bloc { display: grid; min-width: 0; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: 12px; }
+.webcam-bloc[hidden] { display: none; }
+.ski-fiche-contenu > .webcam-bloc { padding: 0 14px; }
+/* Vignettes en rangée qui défile ; l'image garde sa taille de Windy (200 × 112) ou plus petite */
+.webcam-vignettes { display: flex; min-width: 0; gap: 10px; padding: 2px 2px 6px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: thin; }
+.webcam-vignette {
+  display: grid; flex: none; gap: 3px; width: 150px; padding: 0; border: 0; background: none; color: var(--texte);
+  font: inherit; text-align: left; cursor: pointer; scroll-snap-align: start;
+}
+.webcam-vignette-image {
+  position: relative; display: grid; width: 150px; height: 84px; place-items: center; overflow: hidden;
+  border: 1px solid var(--bord); border-radius: 10px; background: var(--surface-2); color: var(--texte-2);
+}
+.webcam-vignette-image img { width: 100%; height: 100%; object-fit: cover; }
+.webcam-vignette-image svg, .webcam-fiche-icone svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; }
+.webcam-age {
+  position: absolute; left: 6px; bottom: 6px; padding: 2px 6px; border-radius: 6px;
+  background: rgba(8, 12, 20, .72); color: #fff; font-size: 10.5px; font-weight: 600;
+}
+.webcam-vignette.age-perimee .webcam-age { background: rgba(120, 70, 20, .85); }
+.webcam-vignette.age-perimee img { filter: grayscale(.7); opacity: .75; }
+.webcam-vignette-titre { overflow: hidden; font-size: 12px; font-weight: 600; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
+.webcam-vignette-lieu { overflow: hidden; color: var(--texte-2); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.webcam-vignette:focus-visible .webcam-vignette-image { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* Fiche d'une webcam, par-dessus tout ; en feuille du bas sur téléphone */
+.webcam-fiche-fond { position: fixed; inset: 0; z-index: 75; display: grid; place-items: center; padding: 16px; background: rgba(4, 7, 12, .6); }
+.webcam-fiche {
+  box-sizing: border-box; display: grid; gap: 10px; width: min(440px, 100%); max-height: calc(100dvh - 32px); padding: 14px;
+  overflow-y: auto; border: 1px solid var(--bord); border-radius: 16px; background: var(--surface); box-shadow: var(--ombre-forte); color: var(--texte);
+}
+.webcam-fiche-tete { display: flex; align-items: center; gap: 10px; }
+.webcam-fiche-icone { display: grid; width: 36px; height: 36px; flex: none; place-items: center; border-radius: 10px; background: var(--accent-doux); color: var(--accent); }
+.webcam-fiche-icone svg { width: 20px; height: 20px; }
+.webcam-fiche-noms { display: grid; min-width: 0; flex: 1; gap: 1px; }
+.webcam-fiche-noms strong { overflow: hidden; font-size: 14px; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
+.webcam-fiche-noms small { color: var(--texte-2); font-size: 12px; }
+.webcam-fiche-fermer { display: grid; width: 44px; height: 44px; flex: none; place-items: center; margin: -6px -6px -6px 0; padding: 0; border: 0; border-radius: 10px; background: transparent; color: var(--texte); cursor: pointer; }
+.webcam-fiche-fermer svg, .webcam-fiche-journee svg, .webcam-fiche-jour svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+/* Jamais agrandie au-delà de l'aperçu de Windy (400 px), règle de Windy */
+.webcam-fiche-image { display: block; justify-self: center; width: 100%; max-width: 400px; overflow: hidden; border-radius: 12px; background: var(--surface-2); }
+.webcam-fiche-image img { display: block; width: 100%; height: auto; }
+.webcam-fiche-image.sans-image { padding: 28px 12px; color: var(--texte-2); font-size: 13px; text-align: center; text-decoration: none; }
+.webcam-fiche.age-perimee .webcam-fiche-image img { filter: grayscale(.7); }
+.webcam-fiche-lecteur { justify-self: center; width: 100%; max-width: 400px; aspect-ratio: 16 / 10; border: 0; border-radius: 12px; background: #000; }
+.webcam-fiche-age { margin: 0; color: var(--texte-2); font-size: 12.5px; }
+.webcam-fiche.age-direct .webcam-fiche-age { color: var(--texte); font-weight: 600; }
+.webcam-fiche.age-perimee .webcam-fiche-age { color: #d98a3a; }
+.webcam-fiche-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.webcam-fiche-journee, .webcam-fiche-jour, .webcam-fiche-lien {
+  display: inline-flex; min-height: 40px; align-items: center; gap: 7px; padding: 0 14px; border: 1px solid var(--bord); border-radius: 10px;
+  background: var(--surface-2); color: var(--texte); font: 600 13px var(--police); text-decoration: none; cursor: pointer;
+}
+.webcam-fiche-journee[hidden], .webcam-fiche-jour[hidden] { display: none; }
+.webcam-fiche-jour[aria-pressed='true'] { border-color: var(--accent); background: var(--accent-doux); }
+.webcam-fiche-jour svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+@media (max-width: 640px) {
+  .webcam-fiche-fond { align-items: end; padding: 0; }
+  .webcam-fiche { width: 100%; max-height: 88dvh; border-radius: 18px 18px 0 0; padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
+}
 .parcours-commandes button:disabled { opacity: .35; cursor: default; }
 .parcours-commandes button[aria-pressed='true'] { border-color: var(--accent); background: var(--accent-doux); color: var(--accent); }
 .parcours-commandes svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
@@ -5030,7 +5146,8 @@ body.bande-ouverte .maplibregl-ctrl-bottom-right { margin-bottom: 76px; }
 .meteo-locale .meteo-emplacement-aide { display: none; }
 
 /* Météo : Météo locale, Radar et Vent en tuiles côte à côte, comme les activités ; chaque contenu ouvert dessous */
-#menu-vue-meteo { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; align-items: start; }
+/* Une colonne par tuile (les tuiles sont toutes sur la première ligne) : sinon le contenu ouvert ne couvre pas toute la largeur */
+#menu-vue-meteo { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; align-items: start; }
 #menu-vue-meteo > :not(.menu-module) { grid-column: 1 / -1; }
 #menu-vue-meteo > .menu-vue-entete { display: none; }
 #menu-vue-meteo .menu-module { display: contents; }
@@ -5048,6 +5165,19 @@ body.bande-ouverte .maplibregl-ctrl-bottom-right { margin-bottom: 76px; }
 .outil-rapide-panneau #menu-vue-meteo .menu-ligne.actif { border-color: var(--accent); background: var(--accent-doux); color: var(--accent); box-shadow: none; }
 .outil-rapide-panneau #menu-vue-meteo .menu-ligne:active { transform: scale(0.96); }
 #menu-vue-meteo .menu-contenu { grid-column: 1 / -1; padding: 4px 0 2px; animation: vue-entree 0.24s var(--glisse); }
+/* Vues de Météo (5 décembre 2026) : entête de la vue (nom, interrupteur « Sur la carte »), point « Allumé » sur la tuile */
+.meteo-vue-tete { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 2px 0 10px; }
+.meteo-vue-tete strong { font-size: 15px; }
+.meteo-vue-carte { display: inline-flex; min-height: 40px; align-items: center; gap: 9px; padding: 0 4px 0 12px; border: 1px solid var(--bord); border-radius: 999px; background: var(--surface-2); color: var(--texte-2); font: 600 12.5px var(--police); cursor: pointer; }
+.meteo-vue-carte.actif { border-color: color-mix(in srgb, var(--accent) 55%, var(--bord)); color: var(--texte); }
+.meteo-vue-carte .interrupteur { transform: scale(.85); }
+.meteo-vue-carte.actif .interrupteur { background: var(--accent); box-shadow: none; }
+.meteo-vue-carte.actif .interrupteur::after { transform: translateX(18px); background: var(--accent-texte); }
+.meteo-vue-eteinte { margin: 0 0 8px; padding: 12px; border: 1px dashed var(--bord); border-radius: 12px; color: var(--texte-2); font-size: 12.5px; line-height: 1.45; }
+.meteo-vue-eteinte[hidden], .meteo-vue-corps[hidden] { display: none; }
+/* Toutes les tuiles de la même hauteur, que leur nom tienne sur une ligne ou deux */
+.outil-rapide-panneau #menu-vue-meteo .menu-ligne { position: relative; align-self: stretch; justify-content: flex-start; }
+.outil-rapide-panneau #menu-vue-meteo .menu-ligne.allume::before { content: ''; position: absolute; top: 7px; right: 7px; width: 8px; height: 8px; border-radius: 50%; background: #3ddc84; box-shadow: 0 0 0 2px var(--surface); }
 @media (prefers-reduced-motion: reduce) { #menu-vue-meteo .menu-contenu { animation: none; } }
 #menu-tiroir #menu-vue-activites .menu-ligne { padding-inline: 2px; font-size: 11.5px; letter-spacing: -0.01em; }
 

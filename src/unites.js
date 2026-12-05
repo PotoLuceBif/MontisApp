@@ -62,7 +62,8 @@ export const formatVent = formatSpeed;
 // ---------- Températures ----------
 export const uniteTemp = () => (imperial() ? '°F' : '°C');
 export const versTemp = (c) => (imperial() ? (c * 9) / 5 + 32 : c);
-export const valeurTemp = (c) => nombre(Math.round(versTemp(c)));
+// `|| 0` : -0,3 °C s'arrondit à -0, affiché « -0° »
+export const valeurTemp = (c) => nombre(Math.round(versTemp(c)) || 0);
 // `court` : « 12° », pour les prévisions où la place manque
 export const formatTemp = (c, { court = false } = {}) =>
   court ? `${valeurTemp(c)}°` : `${valeurTemp(c)} ${uniteTemp()}`;

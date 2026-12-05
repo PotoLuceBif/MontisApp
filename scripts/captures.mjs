@@ -564,7 +564,7 @@ const ECRANS = [
   { nom: 'meteo-frise-lecture', simuler: true, actions: [module('meteo-locale'), (p) => p.waitForTimeout(1500), defiler('.meteo-horaire'), lireFrise(0.3), (p) => p.waitForTimeout(800), defiler('.meteo-horaire')] },
   { nom: 'meteo-frise-lignes', simuler: true, actions: [module('meteo-locale'), (p) => p.waitForTimeout(1500), clic('.frise-bouton-lignes'), clic('.frise-puce-nuages'), clic('.frise-puce-isotherme'), defiler('.meteo-horaire')] },
   { nom: 'meteo-frise-jour', simuler: true, actions: [module('meteo-locale'), (p) => p.waitForTimeout(1500), clic('.meteo-jour:nth-child(3)'), defiler('.meteo-horaire')] },
-  { nom: 'meteo-radar', actions: [module('radar')] },
+  { nom: 'meteo-radar', actions: [module('radar'), attendre('.pluie-heure-barre'), defiler('.cartes-meteo-onglets'), (p) => p.waitForTimeout(6000)] },
   { nom: 'meteo-vent', actions: [module('vent')] },
   // Profil heure par heure (lot 3.5) : vent par altitude, thermiques, cumulus (prévisions simulées)
   { nom: 'meteo-vent-profil', simuler: true, actions: [module('vent'), attendre('#vent-vue-profil-onglet'), clic('#vent-vue-profil-onglet'), (p) => p.waitForTimeout(3000)] },
@@ -576,6 +576,26 @@ const ECRANS = [
   { nom: 'meteo-vent-profil-haut', simuler: true, actions: [module('vent'), attendre('#vent-vue-profil-onglet'), clic('#vent-vue-profil-onglet'), attendre('.vent-profil-zone'), clic('.vent-profil-haut'), (p) => p.waitForTimeout(1500), defiler('.vent-profil-entete')] },
   { nom: 'meteo-vent-profil-heure', simuler: true, actions: [module('vent'), attendre('#vent-vue-profil-onglet'), clic('#vent-vue-profil-onglet'), attendre('.vent-profil-zone'), (p) => p.evaluate(() => { const zones = document.querySelectorAll('.vent-profil-zone'); zones[Math.min(7, zones.length - 1)].dispatchEvent(new MouseEvent('click', { bubbles: true })); }), (p) => p.waitForTimeout(1500), defiler('.vent-profil-grille')] },
   // Pastilles météo : le radar reste panneau Météo fermé ; le vent, panneau Carte ouvert par-dessus (téléphone)
+  // Carte de pression (lot 4.6) : l'Atlantique et l'Europe, panneau ouvert, puis la carte seule avec sa pastille
+  { nom: 'meteo-pression', actions: [vue({ center: [-10, 48], zoom: 2.8, bearing: 0, pitch: 0 }), module('radar'), attendre('.cartes-meteo-onglets'), clic('.cartes-meteo-onglets [data-carte="pression"]'), attendre('.pression-lecture:not(:empty)'), (p) => p.waitForTimeout(12000)] },
+  { nom: 'meteo-pression-carte', actions: [vue({ center: [-10, 48], zoom: 2.8, bearing: 0, pitch: 0 }), module('radar'), attendre('.cartes-meteo-onglets'), clic('.cartes-meteo-onglets [data-carte="pression"]'), attendre('.pression-lecture:not(:empty)'), clic('#outil-rapide-panneau-meteo .outil-rapide-fermer'), (p) => p.waitForTimeout(12000)] },
+  // Webcams (lot 4.4) : pins et groupes autour de Chamonix, fiche d'une webcam, bloc de la fiche d'une station
+  { nom: 'meteo-webcams', actions: [vue({ center: [6.87, 45.92], zoom: 11, bearing: 0, pitch: 0 }), module('webcams'), attendre('.webcam-pin'), (p) => p.waitForTimeout(3000)] },
+  { nom: 'meteo-webcam-fiche', actions: [vue({ center: [6.87, 45.92], zoom: 11, bearing: 0, pitch: 0 }), module('webcams'), attendre('.webcam-pin'), (p) => p.waitForTimeout(1500), clicVisible('.webcam-pin'), attendre('.webcam-fiche'), (p) => p.waitForTimeout(2500)] },
+  {
+    nom: 'ski-station-webcams',
+    actions: [
+      module('ski'),
+      async (page) => {
+        await page.fill('.ski .rando-champ', 'Brévent');
+        await page.waitForTimeout(1500);
+      },
+      clicVisible('.ski .ski-item-infos'),
+      attendre('.webcam-bloc:not([hidden]) .webcam-vignette'),
+      defiler('.webcam-bloc'),
+      (p) => p.waitForTimeout(2500),
+    ],
+  },
   { nom: 'meteo-radar-pastille', actions: [module('radar'), (p) => p.waitForTimeout(1500), clic('#outil-rapide-panneau-meteo .outil-rapide-fermer')] },
   { nom: 'meteo-vent-pastille', actions: [module('vent'), (p) => p.waitForTimeout(1500), module('relief')] },
   // Appui sur la pastille du vent : le panneau Carte se ferme, celui du vent revient
@@ -1128,6 +1148,21 @@ const ECRANS = [
       (page) => page.waitForTimeout(5000),
     ],
   },
+  // Pentes pendant une visite, fiche réduite (France : pentes de l'IGN)
+  {
+    nom: 'visite-pentes',
+    actions: [
+      module('ski'),
+      async (page) => {
+        await page.fill('.ski .rando-champ', 'Chamonix');
+        await page.waitForTimeout(1500);
+        await page.press('.ski .rando-champ', 'Enter');
+        await page.waitForTimeout(6000);
+      },
+      clicVisible('.visite-option-pentes'),
+      (page) => page.waitForTimeout(6000),
+    ],
+  },
   // Ombre du soleil pendant une visite de station
   {
     nom: 'visite-ombres',
@@ -1159,7 +1194,8 @@ const ECRANS = [
     ],
   },
   // Bulletin détaillé du massif dans l'onglet Sécurité d'une station en visite, puis ses pentes sur le décor
-  ...['visite-bulletin', 'visite-bulletin-pentes'].map((nom) => ({
+  // visite-bulletin-puis-pentes : pentes du bulletin allumées, puis le bouton Pentes de la visite (qui les remplace)
+  ...['visite-bulletin', 'visite-bulletin-pentes', 'visite-bulletin-puis-pentes'].map((nom) => ({
     nom,
     bulletin: true,
     actions: [
@@ -1186,6 +1222,7 @@ const ECRANS = [
           clic('.ski-securite .bulletin-carte'),
           clic('.rando-fiche-reduire:not(.ski-fiche-chercher):not(.ski-fiche-favori)'),
           (p) => p.waitForTimeout(6000),
+          ...(nom === 'visite-bulletin-puis-pentes' ? [clicVisible('.visite-option-pentes'), (p) => p.waitForTimeout(5000)] : []),
         ]),
     ],
   })),

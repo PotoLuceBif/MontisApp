@@ -155,14 +155,14 @@ export function creerCarteVent(map) {
     onFermer: () => fermeture?.(),
   });
   poser(panneauCarte.titre, 'vent.titre');
-  // Dans le menu, seulement de quoi comprendre où sont passés les réglages
-  const panneauMenu = document.createElement('p');
-  panneauMenu.className = 'note';
-  panneauMenu.dataset.i18n = 'vent.menu-note';
-  poser(panneauMenu, 'vent.menu-note');
+  // Ouverte depuis Météo, l'analyse se règle dans le panneau Météo, comme les autres vues (5 décembre 2026) ;
+  // depuis Vol libre, dans son panneau posé sur la carte
+  const panneauMenu = document.createElement('div');
+  panneauMenu.className = 'vent-menu';
   const panneau = document.createElement('div');
   panneau.className = 'vent-carte';
   panneauCarte.corps.append(panneau);
+  let dansMenu = false;
   panneau.innerHTML = `
     <div class="vent-vues" role="tablist" ${ta('aria-label', 'vent.vues')}>
       <button type="button" role="tab" id="vent-vue-carte-onglet" aria-selected="true" aria-controls="vent-vue-carte" ${ti('vent.carte')}>${t('vent.carte')}</button>
@@ -317,6 +317,10 @@ export function creerCarteVent(map) {
     },
     legende: () => MINI_VENT,
     onOuvrir: () => {
+      if (dansMenu) {
+        window.dispatchEvent(new CustomEvent('montis:ouvrir-module', { detail: { categorie: 'meteo', module: 'vent' } }));
+        return;
+      }
       montrerCarte();
       panneauCarte.agrandir();
     },
@@ -527,6 +531,7 @@ export function creerCarteVent(map) {
     cadranResume.style.setProperty('--vent-couleur', couleurVitesse(moyenne));
     resumeMoyen.style.color = couleurVitesse(moyenne);
     panneauCarte.element.style.setProperty('--vent-couleur', couleurVitesse(moyenne));
+    panneau.style.setProperty('--vent-couleur', couleurVitesse(moyenne));
     majBandeau();
   }
 
@@ -1089,10 +1094,17 @@ export function creerCarteVent(map) {
     icone: 'vent',
     panneau: panneauMenu,
     surCarte: true,
-    activer({ onFermer, onRetour } = {}) {
+    activer({ onFermer, onRetour, dansMenu: menu = false } = {}) {
       fermeture = onFermer;
-      panneauCarte.definirRetour(onRetour ?? null);
-      panneauCarte.afficher();
+      dansMenu = menu;
+      if (dansMenu) {
+        panneauCarte.masquer();
+        panneauMenu.append(panneau);
+      } else {
+        panneauCarte.corps.append(panneau);
+        panneauCarte.definirRetour(onRetour ?? null);
+        panneauCarte.afficher();
+      }
       actif = true;
       pastille.montrer(true);
       assurerCouche();

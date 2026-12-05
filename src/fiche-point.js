@@ -20,6 +20,7 @@ import { COUCHES_BRGM, WMS_BRGM, adresseInfoBrgm, geologieDuPoint, lireInfoBrgm 
 import { familleDuCode } from './geologie-familles.js';
 import { fragmentPoint } from './partage-calcul.js';
 import { ICONE_PARTAGE, partagerLien } from './partage.js';
+import { creerBlocWebcams } from './webcam-vue.js';
 
 const API_PREVISIONS = 'https://api.open-meteo.com/v1/forecast';
 const RAYON_REFUGE = 30000;
@@ -120,6 +121,8 @@ function indisponible(texte) {
 export function creerFichePoint({ map, lng, lat, maj, fermer = () => {}, cible = null }) {
   const point = [lng, lat];
   const controleur = new AbortController();
+  // Webcams à moins de 10 km (lot 4.4) : demandées une fois, le bloc reste caché s'il n'y en a pas
+  let blocWebcams = null;
   const etat = {
     terrain: 'chargement',
     meteo: estHorsLigne() ? 'hors-ligne' : 'chargement',
@@ -613,6 +616,10 @@ export function creerFichePoint({ map, lng, lat, maj, fermer = () => {}, cible =
         window.dispatchEvent(new CustomEvent('montis:ouvrir-horizon', { detail: { lng, lat, retour: rouvrirIci } }));
       });
       corps.append(horizon);
+      if (!estHorsLigne()) {
+        blocWebcams ??= creerBlocWebcams({ lng, lat }, { km: 10 });
+        corps.append(blocWebcams);
+      }
       const partage = document.createElement('button');
       partage.type = 'button';
       partage.className = 'point-lien point-partager';
@@ -627,6 +634,7 @@ export function creerFichePoint({ map, lng, lat, maj, fermer = () => {}, cible =
     },
     arreter() {
       controleur.abort();
+      blocWebcams?.arreter();
       marqueurCible?.remove();
       marqueurCible = null;
     },
