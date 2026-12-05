@@ -17,8 +17,9 @@ import { chargerSommets, chargerRelief, DISTANCE_MAX } from './panorama-donnees.
 import {
   passageAstre,
   angleApparent, champHorizontal, choisirDepart, choisirEtiquettes, cretesCap, leverCoucherReels, profilHorizon, trajetAstre, directionCamera, ecartCap, estVisible,
-  importanceSommet, pointA, pointCardinal, projeter, relierCretes, declinaisonMagnetique, roulisCamera, lisserCap, directionVers, surelevation3D,
+  importanceSommet, pointA, pointCardinal, projeter, relierCretes, declinaisonMagnetique, roulisCamera, lisserCap, directionVers, surelevation3D, angleMaxRelief,
 } from './panorama-calcul.js';
+import { calerHorizon, carteBords, partieVisible } from './horizon-calage.js';
 import { COUCHES_BATIMENTS } from './style-montis.js';
 
 const HAUTEUR_YEUX = 2; // m au-dessus du relief
@@ -36,6 +37,19 @@ const CHAMP_CAMERA_DEFAUT = 67; // degrés sur le grand côté de l'image (objec
 const ECART_NOMS = 13; // px entre deux noms inclinés voisins : ils peuvent se frôler
 const HAUTEUR_NOMS = 150; // px gardés au-dessus de la ligne des noms, sous l'en-tête
 const PAS_CRETES = 0.5; // degrés entre deux rayons des lignes de crête
+// En 3D, la carte de MapLibre est fiable jusqu'à une douzaine de kilomètres ; au-delà, elle s'aplatit et s'efface. Les
+// crêtes plus lointaines sont dessinées par Montis en silhouettes, avec la courbure de la Terre (4 décembre 2026)
+const PROCHE_3D = 12000;
+// Ciel de la carte transparent pendant Horizon : le ciel (et les silhouettes lointaines) est peint derrière elle
+const CIEL_TRANSPARENT = {
+  'sky-color': 'rgba(0, 0, 0, 0)',
+  'horizon-color': 'rgba(0, 0, 0, 0)',
+  'fog-color': 'rgba(0, 0, 0, 0)',
+  'sky-horizon-blend': 0,
+  'horizon-fog-blend': 0,
+  'fog-ground-blend': 1,
+  'atmosphere-blend': 0,
+};
 const ABSENCE_BOUSSOLE = 1500; // ms sans mesure : pas de boussole
 const SVG = 'http://www.w3.org/2000/svg';
 
@@ -161,6 +175,7 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
     champ: map.getVerticalFieldOfView(),
     centreAuSol: map.getCenterClampedToGround(),
     marges: map.getPadding(),
+    ciel: etat.cielImpose,
   };
   const textesCaches = new Set();
   const inclinaisonMax = ciel ? INCLINAISON_MAX_CIEL : INCLINAISON_MAX;
@@ -195,6 +210,7 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m12 6 2.5 6h-5L12 6Z" class="plein"/><path d="m12 18-2.5-6h5L12 18Z"/></svg>
           <span></span>
         </button>
+        <button type="button" class="pano-calage" hidden data-etat="recherche"><i aria-hidden="true"></i><span></span></button>
         <button type="button" class="pano-recalage" hidden>
           <span></span>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4"/></svg>
@@ -209,6 +225,13 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
   const video = $('.pano-video');
   const traits = $('.pano-traits');
   const calqueCretes = $('.pano-cretes');
+  // Silhouettes lointaines : derrière la carte 3D (entre le fond de #map et sa toile), le ciel de la carte rendu
+  // transparent. Le relief proche les cache donc là où il dépasse ; elles ne se voient que dans le ciel de la carte
+  const lointain = document.createElementNS(SVG, 'svg');
+  lointain.setAttribute('class', 'pano-lointain');
+  lointain.setAttribute('aria-hidden', 'true');
+  const calqueSilhouettes = document.createElementNS(SVG, 'g');
+  lointain.appendChild(calqueSilhouettes);
   const calqueReperes = $('.pano-reperes');
   const calqueAstres = $('.pano-astres');
   const calqueEtiquettes = $('.pano-etiquettes');
@@ -218,6 +241,9 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
   const lieuTexte = $('.pano-lieu');
   const boutonBoussole = $('.pano-boussole');
   const boutonRecalage = $('.pano-recalage');
+  const boutonCalage = $('.pano-calage');
+  // Pendant que le calage automatique travaille, « Recalé de +5° » ferait doublon : caché
+  let recalageMasque = false;
   const bande = $('.pano-regle-bande');
   const capTexte = $('.pano-cap-valeur');
   // Règle des caps : trois tours (−360° à 720°), pour glisser sans à-coup au passage du nord
@@ -400,7 +426,7 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
 
   function majRecalage() {
     ecrire('panorama-recalage', Math.round(recalage.cap * 10) / 10);
-    const visible = suivreBoussole && (Math.abs(recalage.cap) >= 0.5 || Math.abs(recalage.inclinaison) >= 0.5);
+    const visible = suivreBoussole && !recalageMasque && (Math.abs(recalage.cap) >= 0.5 || Math.abs(recalage.inclinaison) >= 0.5);
     boutonRecalage.hidden = !visible;
     if (visible) {
       const d = Math.round(recalage.cap);
@@ -454,6 +480,8 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
     if (suivreBoussole) {
       recalage = { cap: ecartCap(recalage.cap + dCap, 0), inclinaison: borner(recalage.inclinaison + dIncl, -30, 30) };
       majRecalage();
+      // Le geste reprend la main : le calage automatique attend qu'on le relance (sinon il défaisait le geste)
+      if (mode === 'camera' && calageAuto) majCalage('main');
     } else {
       libre = { cap: (libre.cap + dCap + 360) % 360, inclinaison: borner(libre.inclinaison + dIncl, INCLINAISON_MIN, inclinaisonMax) };
     }
@@ -548,8 +576,11 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
   }
 
   // Les lignes de crête, en chemins SVG coupés hors du champ ; plus pâles au loin
+  // Angle d'un point du relief vu des yeux : en 3D, plat de près (comme la carte), avec la courbure au loin (dessiné)
+  const angleVu = (h, d, courbure) => angleApparent(h - observateur.altitude, d, { courbure: courbure || d > PROCHE_3D });
   function dessinerCretes(vue, courbure) {
     const demi = champHorizontal(vue.champ, vue.largeur, vue.hauteur) / 2 + 2;
+    dessinerSilhouettes(vue, demi, courbure);
     for (const ligne of cretes) {
       let d = '';
       let ouvert = false;
@@ -557,7 +588,7 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
         const q = Math.abs(ecartCap(p.cap, vue.cap)) <= demi
           // Depuis les vrais yeux, ceux du calcul : en 3D, la caméra est 4 à 20 m plus haut (surelevation3D) et une crête
           // proche, vue de là, tombait loin sous l'horizon (la ligne plongeait jusqu'au premier plan)
-          ? projeter(p.cap, angleApparent(p.h - observateur.altitude, p.d, { courbure }), vue)
+          ? projeter(p.cap, angleVu(p.h, p.d, courbure), vue)
           : null;
         if (!q) {
           ouvert = false;
@@ -599,6 +630,7 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
     const tourner = Math.abs(roulis) > 0.3 ? `rotate(${roulis.toFixed(2)}deg)` : '';
     traits.style.transform = tourner;
     calqueEtiquettes.style.transform = tourner;
+    suivreCalage(vue, roulis);
     const courbure = mode === 'camera'; // la 3D de MapLibre est plate
     traits.setAttribute('viewBox', `0 0 ${largeur} ${hauteur}`);
 
@@ -615,7 +647,7 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
     // Sommets à l'écran : les plus importants gardent leur place, les voisins trop proches s'effacent
     const candidats = [];
     for (const s of sommets) {
-      const p = projeter(s.cap, courbure ? s.angle : (Math.atan2(s.altitude - yeuxVue(), s.distance) * 180) / Math.PI, vue);
+      const p = projeter(s.cap, courbure || s.distance > PROCHE_3D ? s.angle : (Math.atan2(s.altitude - yeuxVue(), s.distance) * 180) / Math.PI, vue);
       if (!p || p.x < 4 || p.x > largeur - 4 || p.y < 0 || p.y > hauteur) continue;
       candidats.push({ s, x: p.x, y: p.y, importance: s === choisi ? Infinity : s.importance });
     }
@@ -645,6 +677,103 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
       e.trait.style.display = 'none';
       e.point.style.display = 'none';
     });
+  }
+
+  // ---------- Recalage automatique sur l'image (H.1, 3 décembre 2026) ----------
+  // Toutes les 0,9 s, téléphone à peu près immobile, l'image de la caméra est réduite (160 px de large, telle qu'on la
+  // voit à l'écran, 4 px par degré au moins) et la crête calculée y est calée (`calerHorizon`) : le décalage trouvé corrige le recalage, aux
+  // deux tiers à chaque fois pour ne pas sauter. États : recherche, calé, inclinaison seule (crête trop plate pour le
+  // cap), boussole seule (rien de net dans l'image), à la main (geste), arrêté. Le bouton relance ou arrête.
+  let calageAuto = lire('panorama-calage-auto', true) !== false;
+  const calage = { etat: 'recherche', derniere: 0, echecs: 0, capVu: null, manuel: false };
+  const imageCalage = document.createElement('canvas');
+  let profilCalage = null;
+  function majCalage(etat) {
+    calage.manuel = etat === 'main';
+    const masque = !boutonCalage.hidden && !['main', 'arret', 'boussole'].includes(etat);
+    if (masque !== recalageMasque) {
+      recalageMasque = masque;
+      majRecalage();
+    }
+    if (calage.etat === etat) return;
+    calage.etat = etat;
+    boutonCalage.dataset.etat = etat;
+    poser(boutonCalage.querySelector('span'), `panorama.calage-${etat}`);
+    poserAttribut(boutonCalage, 'aria-label', etat === 'arret' || etat === 'main' ? 'panorama.calage-relancer' : 'panorama.calage-arreter');
+  }
+  majCalage(calageAuto ? 'recherche' : 'arret');
+  boutonCalage.addEventListener('click', () => {
+    calageAuto = calage.etat === 'arret' || calage.etat === 'main';
+    ecrire('panorama-calage-auto', calageAuto);
+    calage.echecs = 0;
+    calage.derniere = 0;
+    majCalage(calageAuto ? 'recherche' : 'arret');
+  });
+  function suivreCalage(vue, roulis) {
+    const possible = mode === 'camera' && suivreBoussole && Boolean(capteur) && !ciel;
+    if (boutonCalage.hidden === possible) {
+      boutonCalage.hidden = !possible;
+      majCalage(calage.etat === 'main' ? 'main' : calageAuto ? 'recherche' : 'arret');
+    }
+    if (!possible || !calageAuto || calage.manuel || pointeurs.size) return;
+    const maintenant = performance.now();
+    if (maintenant - calage.derniere < 900) return;
+    const ligne = cretes.find((l) => l.horizon);
+    if (!ligne || !observateur || !video.videoWidth || video.readyState < 2) return;
+    calage.derniere = maintenant;
+    // Téléphone qui tourne : l'image et la boussole ne sont pas du même instant, on attend qu'il se pose
+    const bouge = calage.capVu !== null && Math.abs(ecartCap(capteur.cap, calage.capVu)) > 2;
+    calage.capVu = capteur.cap;
+    if (bouge) return;
+    if (profilCalage?.ligne !== ligne) profilCalage = { ligne, profil: profilHorizon(ligne.points, observateur) };
+    // Au moins 4 px par degré, sinon une crête décalée de quelques degrés ressemble à la vraie (écran large)
+    const L = Math.round(Math.min(320, Math.max(160, champHorizontal(vue.champ, vue.largeur, vue.hauteur) * 4)));
+    const H = Math.max(40, Math.round((L * vue.hauteur) / vue.largeur));
+    if (imageCalage.width !== L || imageCalage.height !== H) {
+      imageCalage.width = L;
+      imageCalage.height = H;
+    }
+    const g = imageCalage.getContext('2d', { willReadFrequently: true });
+    const { sx, sy, sl, sh } = partieVisible(video.videoWidth, video.videoHeight, vue.largeur, vue.hauteur);
+    let pixels;
+    try {
+      g.drawImage(video, sx, sy, sl, sh, 0, 0, L, H);
+      pixels = g.getImageData(0, 0, L, H).data;
+    } catch {
+      return;
+    }
+    const k = L / vue.largeur;
+    const r = calerHorizon(carteBords(pixels, L, H), L, H, profilCalage.profil, {
+      cap: vue.cap, inclinaison: vue.inclinaison, champ: vue.champ, largeur: L, hauteur: H, centreY: vue.centreY * k,
+    }, { roulis });
+    calage.resultat = r;
+    if (!r?.fiable) {
+      calage.echecs += 1;
+      if (calage.echecs >= 3) majCalage('boussole');
+      return;
+    }
+    calage.echecs = 0;
+    const dCap = r.capFiable ? r.cap : 0;
+    recalage = {
+      cap: ecartCap(recalage.cap + dCap * 0.7, 0),
+      inclinaison: borner(recalage.inclinaison + r.inclinaison * 0.7, -30, 30),
+    };
+    majRecalage();
+    const pose = Math.abs(dCap) < 0.6 && Math.abs(r.inclinaison) < 0.6;
+    majCalage(!pose ? 'recherche' : r.capFiable ? 'cale' : 'inclinaison');
+  }
+
+  // Captures : une caméra simulée filme la crête au vrai cap, la boussole simulée se trompe ; le calage doit le voir
+  if (import.meta.env.DEV) {
+    window.horizonMontis = {
+      etat: () => {
+        const ligne = cretes.find((l) => l.horizon);
+        return {
+          capteur, recalage, calage: calage.etat, resultat: calage.resultat, champ: champActuel(), largeur: racine.clientWidth, hauteur: racine.clientHeight,
+          profil: ligne && observateur ? profilHorizon(ligne.points, observateur) : null,
+        };
+      },
+    };
   }
 
   // ---------- Caméra ----------
@@ -728,12 +857,16 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
   }
 
   // Lignes de crête : un rayon tous les PAS_CRETES degrés, puis les crêtes voisines reliées
+  let silhouettes = [];
+  const angleProche = [];
   async function calculerCretes(signal) {
     const colonnes = [];
     for (let cap = 0; cap < 360; cap += PAS_CRETES) {
       const trouvees = cretesCap(observateur, cap, relief, { distanceMax: DISTANCE_MAX })
         .filter((c) => c.horizon || c.d >= 300); // l'horizon toujours : il donne le vrai lever des astres
       colonnes.push({ cap, cretes: trouvees });
+      // Haut du relief que montre la carte 3D dans ce cap : le bas des silhouettes lointaines
+      angleProche[Math.round(cap / PAS_CRETES)] = angleMaxRelief(observateur, cap, PROCHE_3D, relief, { courbure: false });
       await pause();
       if (signal.aborted) return;
     }
@@ -745,8 +878,61 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
       const moyenne = ligne.points.reduce((t, p) => t + p.d, 0) / ligne.points.length;
       trace.setAttribute('class', `pano-crete ${ligne.horizon ? 'horizon' : moyenne < 5000 ? 'proche' : moyenne < 25000 ? 'moyenne' : 'loin'}`);
       calqueCretes.appendChild(trace);
-      return { ...ligne, trace };
+      return { ...ligne, trace, moyenne };
     });
+    // Silhouettes des crêtes lointaines, de la plus loin à la plus proche (la plus proche couvre le bas des autres)
+    calqueSilhouettes.replaceChildren();
+    silhouettes = cretes
+      .filter((l) => l.moyenne > PROCHE_3D && l.points.length > 1)
+      .sort((a, b) => b.moyenne - a.moyenne)
+      .map((ligne) => {
+        const forme = document.createElementNS(SVG, 'path');
+        forme.setAttribute('class', 'pano-silhouette');
+        forme.style.fill = couleurLointain(ligne.moyenne);
+        calqueSilhouettes.appendChild(forme);
+        return { ligne, forme };
+      });
+  }
+
+  // Plus c'est loin, plus c'est pâle et bleuté (perspective aérienne) ; gris bleu doux vers 12 km, presque ciel au loin
+  function couleurLointain(distance) {
+    const f = Math.max(0, Math.min(1, (distance - PROCHE_3D) / (180000 - PROCHE_3D))) ** 0.7;
+    const melange = (a, b) => Math.round(a + (b - a) * f);
+    return `rgb(${melange(128, 205)}, ${melange(142, 217)}, ${melange(166, 234)})`;
+  }
+
+  // En 3D seulement : chaque crête lointaine pleine, de son sommet jusqu'à l'horizon de la carte proche
+  function dessinerSilhouettes(vue, demi, courbure) {
+    calqueSilhouettes.style.display = courbure ? 'none' : '';
+    if (courbure) return;
+    // Le ciel peint derrière la carte : son horizon suit le regard
+    const horizon = projeter(vue.cap, 0, vue);
+    if (horizon) lointain.style.setProperty('--pano-horizon', `${Math.round(horizon.y)}px`);
+    const proche = (cap) => {
+      const a = angleProche[Math.round((((cap % 360) + 360) % 360) / PAS_CRETES) % angleProche.length];
+      return Number.isFinite(a) ? a : -2;
+    };
+    for (const { ligne, forme } of silhouettes) {
+      let d = '';
+      let haut = [];
+      const fermer = () => {
+        if (haut.length > 1) {
+          const bas = haut.map(({ cap }) => projeter(cap, proche(cap), vue)).filter(Boolean).reverse();
+          d += `M${haut.map(({ q }) => `${q.x.toFixed(1)} ${q.y.toFixed(1)}`).join('L')}L${bas.map((q) => `${q.x.toFixed(1)} ${Math.max(q.y, 0).toFixed(1)}`).join('L')}Z`;
+        }
+        haut = [];
+      };
+      for (const p of ligne.points) {
+        const q = Math.abs(ecartCap(p.cap, vue.cap)) <= demi ? projeter(p.cap, angleVu(p.h, p.d, false), vue) : null;
+        if (!q) {
+          fermer();
+          continue;
+        }
+        haut.push({ cap: p.cap, q });
+      }
+      fermer();
+      forme.setAttribute('d', d);
+    }
   }
 
   // Vue du ciel sur téléphone : le panneau de la frise couvre le bas de l'écran. La perspective se centre sur la bande
@@ -946,7 +1132,9 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
     echec = null;
     sommets = [];
     cretes = [];
+    silhouettes = [];
     calqueCretes.replaceChildren();
+    calqueSilhouettes.replaceChildren();
     choisir(null);
     elements.forEach((e) => {
       e.el.remove();
@@ -1094,6 +1282,7 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
     boutonRecalage.addEventListener('click', () => {
       recalage = { cap: 0, inclinaison: 0 };
       majRecalage();
+      if (calage.etat === 'main') majCalage(calageAuto ? 'recherche' : 'arret');
     });
     window.addEventListener('keydown', surTouche);
 
@@ -1109,6 +1298,9 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
     if (!etat.mode3D) etat.basculerMode();
     etat.exageration = 1;
     etat.majTerrain?.();
+    map.getContainer().insertBefore(lointain, map.getCanvasContainer());
+    etat.cielImpose = CIEL_TRANSPARENT;
+    etat.majCiel?.(true);
     map.setMaxPitch(90 + inclinaisonMax);
     map.setCenterClampedToGround(false);
     // Perspective centrée sur l'écran (une visite ou un panneau a pu poser une marge) ; la vue du ciel pose la sienne
@@ -1152,6 +1344,9 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
     textesCaches.forEach((id) => map.getLayer(id) && map.setLayoutProperty(id, 'visibility', 'visible'));
     textesCaches.clear();
 
+    lointain.remove();
+    etat.cielImpose = avant.ciel;
+    etat.majCiel?.(true);
     map.setVerticalFieldOfView(avant.champ);
     map.setCenterClampedToGround(avant.centreAuSol);
     map.setPadding(avant.marges);

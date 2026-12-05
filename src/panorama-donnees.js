@@ -10,12 +10,17 @@ import { lecteur, interpoler } from './relief-donnees.js';
 import { langue } from './preferences.js';
 import { dedoublonner, directionVers, poidsZones } from './panorama-calcul.js';
 
-export const DISTANCE_MAX = 100000; // m : au-delà, la brume cache presque toujours les sommets
+// m : jusqu'où on cherche (4 décembre 2026 : de 100 à 250 km, le Mont-Blanc se voit du Jura par temps clair) ; au-delà
+// de 100 km, seuls les grands sommets (SOMMET_LOINTAIN) et un relief grossier (zoom 7)
+export const DISTANCE_MAX = 250000;
+export const PROCHE = 100000;
+const SOMMET_LOINTAIN = 2000; // m d'altitude au moins, au-delà de PROCHE
 
 const ZONES_SOMMETS = [
   { rayon: 5000, z: 12 },
   { rayon: 25000, z: 10 },
-  { rayon: DISTANCE_MAX, z: 8 },
+  { rayon: PROCHE, z: 8 },
+  { rayon: DISTANCE_MAX, z: 7 },
 ];
 // Près de soi, au zoom 13 comme l'altitude du point (demande du propriétaire du 3 décembre 2026) : au zoom 12, lissé,
 // le relief autour passait 10 à 15 m au-dessus du sol d'une ville au pied d'une pente, et les yeux, posés au-dessus de
@@ -24,7 +29,8 @@ const ZONES_RELIEF = [
   { rayon: 2000, z: 13 },
   { rayon: 6000, z: 12 },
   { rayon: 25000, z: 10 },
-  { rayon: DISTANCE_MAX, z: 9 },
+  { rayon: PROCHE, z: 9 },
+  { rayon: DISTANCE_MAX, z: 7 },
 ];
 
 // Tuiles d'un zoom qui couvrent un carré de `rayon` m autour du point
@@ -77,7 +83,10 @@ export async function chargerSommets(depuis, modele, signal) {
   if (!recus.length) throw resultats[0].reason;
   return {
     sommets: dedoublonner(recus.flatMap((r) => r.value))
-      .filter((s) => directionVers(depuis, s).distance <= DISTANCE_MAX),
+      .filter((s) => {
+        const d = directionVers(depuis, s).distance;
+        return d <= PROCHE || (d <= DISTANCE_MAX && s.altitude >= SOMMET_LOINTAIN);
+      }),
     incomplet: recus.length < resultats.length,
   };
 }

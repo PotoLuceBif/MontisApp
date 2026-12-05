@@ -4656,6 +4656,17 @@ body.panorama-camera #panorama { background: #000; }
 .pano-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .pano-traits, .pano-etiquettes { position: absolute; inset: 0; width: 100%; height: 100%; overflow: clip; pointer-events: none; }
 /* Lignes de crête : l'horizon appuyé, les crêtes plus pâles au loin */
+/* Crêtes lointaines dessinées en 3D (4 décembre 2026) : silhouettes pleines, couleur posée par panorama.js */
+.pano-silhouette { stroke: none; }
+/* Derrière la toile de la carte : ciel peint ici (celui de la carte est transparent pendant Horizon) */
+.pano-lointain {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  background: linear-gradient(#8fb8d8 0, #c4d9e8 calc(var(--pano-horizon, 50%) - 60px), #e6eef2 var(--pano-horizon, 50%), #e6eef2 100%);
+}
 .pano-crete { fill: none; stroke: #fff; stroke-linejoin: round; stroke-linecap: round; filter: drop-shadow(0 0 1.2px rgba(0, 0, 0, 0.7)); }
 .pano-crete.horizon { stroke-width: 2; opacity: 0.95; }
 .pano-crete.proche { stroke-width: 1.5; opacity: 0.8; }
@@ -4781,6 +4792,16 @@ body.panorama-camera #panorama { background: #000; }
 .pano-reglages { display: flex; justify-content: center; gap: 8px; margin-bottom: 8px; }
 #panorama :is(.pano-boussole, .pano-recalage) { display: flex; height: 40px; align-items: center; gap: 7px; padding: 0 13px; border-radius: 20px; }
 #panorama .pano-recalage[hidden] { display: none; }
+/* Calage automatique sur la crête (H.1) : un point qui dit l'état, vert calé, ambre à la main, gris sans calage */
+#panorama .pano-calage { display: flex; height: 40px; align-items: center; gap: 8px; padding: 0 13px; border-radius: 20px; }
+#panorama .pano-calage[hidden] { display: none; }
+#panorama .pano-calage span { white-space: nowrap; }
+.pano-calage i { width: 9px; height: 9px; flex: none; border-radius: 50%; background: var(--texte-2); }
+.pano-calage[data-etat='cale'] i, .pano-calage[data-etat='inclinaison'] i { background: #3ddc97; }
+.pano-calage[data-etat='recherche'] i { background: var(--accent); animation: calage-cherche 1.1s ease-in-out infinite; }
+.pano-calage[data-etat='main'] i { background: #f5b84c; }
+@keyframes calage-cherche { 50% { opacity: 0.3; } }
+@media (prefers-reduced-motion: reduce) { .pano-calage[data-etat='recherche'] i { animation: none; } }
 #panorama .pano-boussole[aria-pressed='true'] { border-color: var(--accent-sombre); color: var(--accent-sombre); }
 .pano-boussole .plein { fill: currentColor; }
 .pano-cap { display: flex; justify-content: center; }
