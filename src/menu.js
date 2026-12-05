@@ -65,6 +65,7 @@ const ICONES_ACTIVITES = {
   velo: 'velo',
   ski: 'ski',
   'culture-geo': 'culture-geo',
+  'jeu-espace': 'espace-jeu',
 };
 
 const CHEVRON_BAS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
@@ -357,9 +358,14 @@ export function initMenu(map) {
       icone: 'jeux',
       aide: 'menu.aide-jeux',
       exclusif: false,
+      // Deux thèmes en tuiles, un seul ouvert (5 décembre 2026 : l'Espace rejoint Géographie)
+      uneSection: true,
       modules: [
         differer({ id: 'quiz-pays', labelCle: 'jeux.quiz', icone: 'culture-geo' }, () =>
           import('./jeux.js').then((m) => m.creerJeux(map, { fermerMenu, ouvrirMenu: () => ouvrir(true, false, 'jeux') }))
+        ),
+        differer({ id: 'espace', labelCle: 'jeux.espace', icone: 'jeu-espace' }, () =>
+          import('./jeu-espace.js').then((m) => m.creerJeuEspace(map, { fermerMenu, ouvrirMenu: () => ouvrir(true, false, 'jeux') }))
         ),
       ],
       emplacement: 'menu',
@@ -847,6 +853,7 @@ export function initMenu(map) {
           etats.forEach((autre) => autre !== etat && autre.actif && arreter(autre));
           ecrire('menu-activite', def.id);
         }
+        if (categorie.id === 'jeux') ecrire('jeux-theme', def.id);
         demarrer(etat);
         if (def.surCarte) fermerMenu();
       });
@@ -1097,9 +1104,11 @@ export function initMenu(map) {
       cle: 'jeux', image: vignette('jeux'), titre: 'menu.jeux', detail: () => ['bande.jeux'],
       action: () => {
         ouvrirRubrique('jeux');
-        // Un seul thème pour l'instant : Géographie s'ouvre tout de suite, sa ligne est cachée (1er décembre 2026)
-        const etat = etatModule('jeux', 'quiz-pays');
-        if (etat && !etat.actif) etat.ligne.click();
+        // Le dernier thème joué s'ouvre tout de suite (Géographie la première fois)
+        const etats = ['quiz-pays', 'espace'].map((id) => etatModule('jeux', id));
+        if (etats.some((e) => e?.actif)) return;
+        const etat = etatModule('jeux', lire('jeux-theme', 'quiz-pays')) ?? etats[0];
+        if (etat) etat.ligne.click();
       },
     },
   ]);
