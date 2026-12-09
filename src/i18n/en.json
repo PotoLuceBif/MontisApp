@@ -2425,6 +2425,8 @@
   "panorama.calage-arret": "Auto match",
   "panorama.calage-relancer": "Restart automatic skyline matching",
   "panorama.calage-arreter": "Stop automatic skyline matching",
+  "panorama.diagnostic": "Diagnostic",
+  "panorama.diagnostic-fait": "Capture saved to your Downloads",
   "panorama.camera-refusee": "Camera unavailable: you denied access.",
   "panorama.camera-absente": "Camera unavailable: it is not responding.",
   "panorama.fiche": "{altitude} · {distance} · {cap}",

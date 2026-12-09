@@ -211,6 +211,7 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
           <span></span>
         </button>
         <button type="button" class="pano-calage" hidden data-etat="recherche"><i aria-hidden="true"></i><span></span></button>
+        <button type="button" class="pano-diagnostic" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-2.5h6L17 8h3v11H4Z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
         <button type="button" class="pano-recalage" hidden>
           <span></span>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4"/></svg>
@@ -242,6 +243,9 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
   const boutonBoussole = $('.pano-boussole');
   const boutonRecalage = $('.pano-recalage');
   const boutonCalage = $('.pano-calage');
+  const boutonDiagnostic = $('.pano-diagnostic');
+  poserAttribut(boutonDiagnostic, 'aria-label', 'panorama.diagnostic');
+  boutonDiagnostic.addEventListener('click', () => capturerDiagnostic());
   // Pendant que le calage automatique travaille, « Recalé de +5° » ferait doublon : caché
   let recalageMasque = false;
   const bande = $('.pano-regle-bande');
@@ -304,6 +308,7 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
   let image = 0;
   let derniereCamera = '';
   let imagesDessinees = 0;
+  let derniereVue = null; // { vue, roulis } de la dernière image, pour la capture de diagnostic
 
   // Une information (pas une erreur) s'efface d'elle-même après `duree` ms
   let effacement = 0;
@@ -630,6 +635,7 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
     const tourner = Math.abs(roulis) > 0.3 ? `rotate(${roulis.toFixed(2)}deg)` : '';
     traits.style.transform = tourner;
     calqueEtiquettes.style.transform = tourner;
+    derniereVue = { vue, roulis };
     suivreCalage(vue, roulis);
     const courbure = mode === 'camera'; // la 3D de MapLibre est plate
     traits.setAttribute('viewBox', `0 0 ${largeur} ${hauteur}`);
@@ -776,6 +782,96 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
     };
   }
 
+  // ---------- Capture de diagnostic (9 décembre 2026, essais sur le terrain) ----------
+  // L'image brute de la caméra (telle qu'à l'écran, sans les traits) et, dessous, en clair, tout ce qui a servi à
+  // poser la crête : position, capteurs, recalage, champ, sommets (avec leur place dans l'image), crête calculée
+  // degré par degré. Une seule image JPEG, lisible même recompressée par une messagerie, pour rejouer le calage.
+  function capturerDiagnostic() {
+    if (!video.videoWidth || !derniereVue) return;
+    const { vue, roulis } = derniereVue;
+    const { sx, sy, sl, sh } = partieVisible(video.videoWidth, video.videoHeight, vue.largeur, vue.hauteur);
+    const k = sl / vue.largeur; // px de l'image par px de l'écran
+    const f2 = (v) => (Number.isFinite(v) ? Math.round(v * 100) / 100 : '—');
+    const f1 = (v) => (Number.isFinite(v) ? Math.round(v * 10) / 10 : '—');
+    const lieu = observateur ? depart?.lieux?.[observateur.source] : null;
+    const lignes = [
+      `MONTIS HORIZON DIAGNOSTIC · v${__VERSION_MONTIS__} · ${new Date().toISOString()}`,
+      `POSITION ${observateur ? `${observateur.lat.toFixed(6)}, ${observateur.lng.toFixed(6)}` : '—'} · source ${observateur?.source ?? '—'} · precision ${f1(lieu?.precision)} m`,
+      `ALTITUDE sol ${f1(observateur?.sol)} m · yeux ${f1(observateur?.altitude)} m`,
+      `CAP affiche ${f2(vue.cap)} · capteur ${f2(capteur?.cap)} (declinaison ${f2(declinaison)} incluse) · recalage ${f2(recalage.cap)}`,
+      `INCLINAISON affichee ${f2(vue.inclinaison)} · capteur ${f2(capteur?.inclinaison)} · recalage ${f2(recalage.inclinaison)} · roulis ${f2(roulis)}`,
+      `CHAMP camera ${f1(champCamera)} (grand cote) · vertical ecran ${f2(vue.champ)} · horizontal ${f2(champHorizontal(vue.champ, vue.largeur, vue.hauteur))}`,
+      `IMAGE video ${video.videoWidth}x${video.videoHeight} · partie ${Math.round(sx)},${Math.round(sy)} ${Math.round(sl)}x${Math.round(sh)} · ecran ${vue.largeur}x${vue.hauteur} · centreY ${f1(vue.centreY)} · dpr ${f2(devicePixelRatio)}`,
+      `CALAGE ${calageAuto ? 'auto' : 'arrete'} · etat ${calage.etat} · echecs ${calage.echecs} · ${calage.resultat ? JSON.stringify(calage.resultat) : 'aucun resultat'}`,
+      `APPAREIL ${navigator.userAgent.replace(/^Mozilla\/5\.0 /, '')}`,
+    ];
+    // Sommets visibles, avec leur place dans l'image (avant le roulis)
+    const places = sommets
+      .map((s) => ({ s, p: projeter(s.cap, s.angle, vue) }))
+      .filter(({ p }) => p && p.x >= 0 && p.x <= vue.largeur && p.y >= 0 && p.y <= vue.hauteur)
+      .sort((a, b) => b.s.importance - a.s.importance)
+      .slice(0, 14);
+    lignes.push(`SOMMETS (${places.length}) : nom, altitude, cap, distance km, angle, x y dans l'image`);
+    for (const { s, p } of places) {
+      lignes.push(`  ${s.nom} · ${Math.round(s.altitude)} m · ${f2(s.cap)} · ${f2(s.distance / 1000)} km · ${f2(s.angle)} · ${Math.round(p.x * k)} ${Math.round(p.y * k)}`);
+    }
+    // Crête de l'horizon (angle au-dessus de l'horizontale), degré par degré sur le champ et un peu au-delà
+    const ligne = cretes.find((l) => l.horizon);
+    if (ligne && observateur) {
+      const profil = profilHorizon(ligne.points, observateur);
+      const demi = Math.ceil(champHorizontal(vue.champ, vue.largeur, vue.hauteur) / 2) + 8;
+      const depuis = Math.round(vue.cap) - demi;
+      const angles = [];
+      for (let c = depuis; c <= depuis + 2 * demi; c += 1) angles.push(f2(profil(((c % 360) + 360) % 360)));
+      lignes.push(`CRETE depuis le cap ${((depuis % 360) + 360) % 360}, un degre par valeur :`);
+      for (let i = 0; i < angles.length; i += 12) lignes.push(`  ${angles.slice(i, i + 12).join(' ')}`);
+    } else lignes.push('CRETE non calculee');
+
+    // Mise en page : texte à 1/42 de la largeur, coupé aux espaces
+    const L = Math.round(sl);
+    const H = Math.round(sh);
+    const taille = Math.max(16, Math.round(L / 42));
+    const toile = document.createElement('canvas');
+    const g = toile.getContext('2d');
+    g.font = `${taille}px monospace`;
+    const coupees = [];
+    for (const l of lignes) {
+      let reste = l;
+      while (g.measureText(reste).width > L - 2 * taille) {
+        let n = reste.length;
+        while (n > 1 && g.measureText(reste.slice(0, n)).width > L - 2 * taille) n -= 1;
+        const espace = reste.lastIndexOf(' ', n);
+        const coupe = espace > n * 0.5 ? espace : n;
+        coupees.push(reste.slice(0, coupe));
+        reste = `    ${reste.slice(coupe).trimStart()}`;
+      }
+      coupees.push(reste);
+    }
+    const interligne = Math.round(taille * 1.3);
+    toile.width = L;
+    toile.height = H + interligne * (coupees.length + 1);
+    g.drawImage(video, sx, sy, sl, sh, 0, 0, L, H);
+    g.fillStyle = '#000';
+    g.fillRect(0, H, L, toile.height - H);
+    g.fillStyle = '#fff';
+    g.font = `${taille}px monospace`;
+    g.textBaseline = 'top';
+    coupees.forEach((l, i) => g.fillText(l, taille, H + interligne * (i + 0.5)));
+    toile.toBlob((blob) => {
+      if (!blob) return;
+      const lien = document.createElement('a');
+      lien.href = URL.createObjectURL(blob);
+      const d = new Date();
+      const deux = (n) => String(n).padStart(2, '0');
+      lien.download = `montis-horizon-${d.getFullYear()}${deux(d.getMonth() + 1)}${deux(d.getDate())}-${deux(d.getHours())}${deux(d.getMinutes())}${deux(d.getSeconds())}.jpg`;
+      document.body.appendChild(lien);
+      lien.click();
+      lien.remove();
+      setTimeout(() => URL.revokeObjectURL(lien.href), 10000);
+      afficherEtat('panorama.diagnostic-fait', null, 3000);
+    }, 'image/jpeg', 0.92);
+  }
+
   // ---------- Caméra ----------
   async function changerMode(nouveau) {
     if (nouveau === mode) return;
@@ -802,7 +898,9 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
       video.hidden = false;
       await video.play().catch(() => {});
       document.body.classList.add('panorama-camera');
+      boutonDiagnostic.hidden = false;
     } else {
+      boutonDiagnostic.hidden = true;
       arreterFlux();
       video.hidden = true;
       document.body.classList.remove('panorama-camera');

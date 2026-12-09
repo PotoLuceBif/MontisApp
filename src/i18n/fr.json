@@ -2425,6 +2425,8 @@
   "panorama.calage-arret": "Calage auto",
   "panorama.calage-relancer": "Relancer le calage automatique sur la crête",
   "panorama.calage-arreter": "Arrêter le calage automatique sur la crête",
+  "panorama.diagnostic": "Diagnostic",
+  "panorama.diagnostic-fait": "Capture enregistrée dans tes Téléchargements",
   "panorama.camera-refusee": "Caméra indisponible : tu as refusé l’accès.",
   "panorama.camera-absente": "Caméra indisponible : elle ne répond pas.",
   "panorama.fiche": "{altitude} · {distance} · {cap}",
