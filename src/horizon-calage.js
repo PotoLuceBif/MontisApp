@@ -82,7 +82,7 @@ function noter(points, bords, largeur, hauteur, rayon = 1) {
 // fiabilité. `vue` : regard actuel, à l'échelle de l'image analysée. Recherche large (±plageCap, ±plageIncl), puis
 // fine autour du meilleur. Fiable si la crête se détache nettement de la moyenne ; cap fiable seulement si la
 // crête a du relief (une crête plate glisse de côté sans que la note change : seule l'inclinaison est corrigée).
-export function calerHorizon(bords, largeur, hauteur, profilBrut, vue, { roulis = 0, plageCap = 12, plageIncl = 8 } = {}) {
+export function calerHorizon(bords, largeur, hauteur, profilBrut, vue, { roulis = 0, plageCap = 15, plageIncl = 8 } = {}) {
   // La crête lue une fois, tous les 0,05°, sur tout ce que la recherche peut viser : la lire à chaque essai coûtait
   // l'essentiel du calcul
   const champH = (2 * Math.atan(Math.tan((vue.champ / 2) * RAD) * (vue.largeur / vue.hauteur))) / RAD;
@@ -159,9 +159,26 @@ export function calerHorizon(bords, largeur, hauteur, profilBrut, vue, { roulis 
   const forme = relief < 0.4 || meilleur.n >= Math.max(plat * 1.15, plat + 0.08);
   const net = forme && meilleur.n >= 0.3 && grossier.n >= mediane * 1.6;
   const capSur = net && relief >= 0.4 && rival < meilleur.n * 0.8;
+  // Cap douteux : on garde celui de la boussole, et l'inclinaison doit être la meilleure à ce cap-là. Celle trouvée
+  // avec un autre cap n'y vaut rien dès que la crête penche (essai sur le terrain du 9 décembre 2026 : 3° d'écart)
+  let inclinaison = meilleur.dIncl;
+  if (!capSur) {
+    let auCap = null;
+    for (let dIncl = -plageIncl; dIncl <= plageIncl + 1e-9; dIncl += 0.25) {
+      const n = essai(0, dIncl);
+      if (n !== null && (!auCap || n > auCap.n)) auCap = { dIncl, n };
+    }
+    if (auCap) {
+      for (let dIncl = auCap.dIncl - 0.25; dIncl <= auCap.dIncl + 0.25 + 1e-9; dIncl += 0.05) {
+        const n = essai(0, dIncl);
+        if (n !== null && n > auCap.n) auCap = { dIncl, n };
+      }
+      inclinaison = auCap.dIncl;
+    }
+  }
   return {
     cap: capSur ? Math.round(meilleur.dCap * 10) / 10 : 0,
-    inclinaison: Math.round(meilleur.dIncl * 10) / 10,
+    inclinaison: Math.round(inclinaison * 10) / 10,
     fiable: net,
     capFiable: capSur,
     note: Math.round(meilleur.n * 100) / 100,

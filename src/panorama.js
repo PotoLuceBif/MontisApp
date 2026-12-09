@@ -290,7 +290,10 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
   let choisi = null; // sommet touché : sa fiche en bas
   let mode = '3d';
   let flux = null;
-  let champCamera = lire('panorama-champ', CHAMP_CAMERA_DEFAUT);
+  // Champ de l'objectif : fixe. Pincer l'agrandissait avant (jusqu'à 110°, gardé dans `panorama-champ`) : noms et
+  // crêtes ne tombaient plus sur l'image, et le calage ne trouvait plus rien (essai du 9 décembre 2026, 67° vérifié
+  // sur ses photos)
+  const champCamera = CHAMP_CAMERA_DEFAUT;
   let champ3d = null;
   // Regard : capteur (boussole) + recalage au doigt, ou regard libre au doigt sans boussole
   let suivreBoussole = false;
@@ -497,10 +500,8 @@ function creerPanorama(map, { boussole: permissionBoussole, point = null, retour
   }
 
   function changerChamp(valeur) {
-    if (mode === 'camera') {
-      champCamera = borner(valeur * (champCamera / champActuel()), 30, 110);
-      ecrire('panorama-champ', Math.round(champCamera * 10) / 10);
-    } else {
+    // En mode Caméra, l'image filmée ne change pas de champ : rien à faire
+    if (mode !== 'camera') {
       champ3d = borner(valeur, 15, CHAMP_3D_MAX);
       map.setVerticalFieldOfView(champ3d);
       // Tout de suite, dans la même image : sinon la caméra reculait d'un coup (jusque dans la montagne derrière)
