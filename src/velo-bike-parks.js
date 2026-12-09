@@ -7,6 +7,7 @@ import { creerFavoris, creerFicheLieu, creerItemLieu, creerNiveaux, creerPositio
 import { creerRechercheLieux, creerReperesZone, lieuxDansLaVue, normaliser, scoreRecherche } from './zone-lieux.js';
 import { surLangue, t, ta, ti, tt } from './i18n.js';
 import { annoncerOutilActivite } from './outil-activite.js';
+import { ouvrirMeteoLieu } from './station-meteo.js';
 
 const URL_LISTE = '/data/bike-parks.json';
 const RESULTATS_MAX = 12;
@@ -132,6 +133,8 @@ export function creerBikeParks(map, { fermerMenu = () => {} }) {
       get chercher() { return t('bp.chercher'); },
       get detail() { return t('bp.detail'); },
     },
+    // Bouton Météo de la visite : Conditions locales sur le bike park, la visite continue (sa croix y ramène)
+    ouvrirMeteo: (feature) => ouvrirMeteoLieu(feature.geometry.coordinates, () => fiche.rendre()),
     decrire: ({ properties: park }) => ({ badge: { court: t('bp.badge'), couleur: '#d9702b' }, situation: park.lieu }),
     peutVisiter: () => true,
     favoris,

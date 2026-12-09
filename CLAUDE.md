@@ -305,6 +305,7 @@ src/                    Tout le code (détail ci-dessous)
 | Fichier | Rôle |
 |---|---|
 | `activite-ski.js`, `ski-conditions.js` | Stations ; enneigement et risque d'avalanche |
+| `station-meteo.js` | Onglet Météo de la fiche d'une station (9 décembre 2026, demande du propriétaire) : temps du moment, frise des 24 h, « Prévisions sur 5 jours » vers Météo locale (sa croix ramène à la fiche, sur cet onglet) ; bouton Météo (nuage) de la barre d'une visite, station ou bike park (`ouvrirMeteo` de `creerFicheLieu`, `meteo` de `creerOptions`) : Météo locale par-dessus, la visite continue. Écrans `ski-station-meteo`, `visite-meteo*` |
 | `zone-lieux.js`, `fiche-lieu.js` | Recherche par nom ou zone et repères groupés ; fiche commune aux stations et bike parks |
 | `visite-station.js` | Visite 3D d'une station ou d'un bike park |
 | `activite-skirando.js` | Pratique Ski de rando : configuration du menu commun (`activite-parcours.js`), pratique de routage, bloc Avalanches ici |

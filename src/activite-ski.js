@@ -17,6 +17,7 @@ import { enAttente } from './demandes.js';
 import { chargerBulletin, chargerNeigeRecente, creerBulletinDetaille } from './bulletin-detaille.js';
 import { zonesExposees } from './bulletin-calcul.js';
 import { messageErreur } from './requete.js';
+import { chargerMeteoStation, creerBlocMeteoStation, messageMeteoStation, ouvrirMeteoLieu } from './station-meteo.js';
 
 const URL_STATIONS = '/data/stations-ski.json';
 const URL_PHOTON = 'https://photon.komoot.io/api/';
@@ -41,6 +42,7 @@ const ONGLETS_FICHE = [
   ['domaine', 'ski.onglet-domaine'],
   ['neige', 'ski.onglet-neige'],
   ['securite', 'ski.onglet-securite'],
+  ['meteo', 'ski.onglet-meteo'],
 ];
 
 const tailleStation = ({ properties: s }) => (s.kmAlpin || 0) + (s.kmNordique || 0) + (s.remontees || 0);
@@ -245,6 +247,7 @@ function creerSkiPiste(map, { fermerMenu = () => {} } = {}) {
       };
     },
     peutVisiter: (feature) => !!feature?.properties.pistes,
+    ouvrirMeteo: (feature) => ouvrirPrevisions(feature),
     favoris,
     creerRecherche: (options) => creerRecherche(options),
     surChoix: () => chargerConditions(),
@@ -272,6 +275,7 @@ function creerSkiPiste(map, { fermerMenu = () => {} } = {}) {
       contenu.setAttribute('role', 'tabpanel');
       if (ongletFiche === 'neige') contenu.append(creerOngletNeige());
       else if (ongletFiche === 'securite') contenu.append(creerOngletSecurite());
+      else if (ongletFiche === 'meteo') contenu.append(creerOngletMeteo());
       else contenu.append(...creerOngletDomaine());
       carte.append(contenu);
       return contenu;
@@ -342,6 +346,30 @@ function creerSkiPiste(map, { fermerMenu = () => {} } = {}) {
     const attente = el('div', 'rando-attente');
     attente.append(el('span', 'rech-attente'), t('ski.neige-chargement'));
     return attente;
+  }
+
+  function creerOngletMeteo() {
+    const etat = conditions.meteo?.feature === fiche.choisi ? conditions.meteo : null;
+    if (etat?.statut === 'ok') {
+      const feature = fiche.choisi;
+      return creerBlocMeteoStation(etat.donnees, { surPrevisions: () => ouvrirPrevisions(feature) });
+    }
+    if (etat?.statut === 'erreur') return el('div', 'rando-attente', messageMeteoStation(etat.erreur));
+    const attente = el('div', 'rando-attente');
+    attente.append(el('span', 'rech-attente'), t('station-meteo.chargement'));
+    return attente;
+  }
+
+  // Météo › Conditions locales sur la station ; sa croix ramène à la fiche, sur l'onglet Météo. Pendant une visite,
+  // la fiche reste : la visite continue derrière le panneau Météo
+  function ouvrirPrevisions(feature) {
+    const enVisite = fiche.enVisite;
+    if (!enVisite) fiche.fermer();
+    ouvrirMeteoLieu(feature.geometry.coordinates, () => {
+      ongletFiche = 'meteo';
+      if (enVisite) fiche.rendre();
+      else if (actif) fiche.ouvrir(feature, false);
+    });
   }
 
   function creerOngletSecurite() {
@@ -443,14 +471,15 @@ function creerSkiPiste(map, { fermerMenu = () => {} } = {}) {
       promesse()
         .then((donnees) => { if (toujoursAttendue()) conditions[cle] = { feature, statut: 'ok', donnees }; })
         .catch((erreur) => {
-          if (toujoursAttendue()) conditions[cle] = { feature, statut: 'erreur' };
+          if (toujoursAttendue()) conditions[cle] = { feature, statut: 'erreur', erreur };
           console.warn('Conditions de la station :', erreur);
         })
         .finally(() => {
-          if (fiche.choisi === feature && ongletFiche === (cle === 'neige' ? 'neige' : 'securite')) fiche.rendre();
+          if (fiche.choisi === feature && ongletFiche === (cle === 'risque' ? 'securite' : cle)) fiche.rendre();
         });
     };
     if (ongletFiche === 'neige') charger('neige', () => chargerNeige(feature));
+    if (ongletFiche === 'meteo') charger('meteo', () => chargerMeteoStation(feature.geometry.coordinates));
     if (ongletFiche === 'securite' && feature.properties.massif) {
       charger('risque', () => chargerRisque(feature.properties.massif));
     }

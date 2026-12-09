@@ -3476,6 +3476,8 @@ body:has(#menu-tiroir.ouvert) .hl-pastille { visibility: hidden; }
 .ski-position-textes strong { overflow: hidden; font-size: 12px; font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
 .ski-position .fiche-copier { min-height: 32px; }
 .ski-neige, .ski-securite { display: grid; gap: 8px; padding: 0 14px; }
+.station-meteo { display: grid; gap: 8px; padding: 0 14px 4px; }
+.station-meteo .point-frise { padding-bottom: 2px; }
 .ski-neige-points { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
 .ski-neige-point { display: grid; gap: 1px; padding: 8px 10px; border: 1px solid var(--bord); border-radius: 10px; background: var(--surface-2); }
 .ski-neige-lieu, .ski-neige-legende, .ski-neige-details { color: var(--texte-2); font-size: 11px; }
