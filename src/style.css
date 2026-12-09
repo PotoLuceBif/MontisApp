@@ -4807,6 +4807,10 @@ body.panorama-camera #panorama { background: #000; }
 /* Calage automatique sur la crête (H.1) : un point qui dit l'état, vert calé, ambre à la main, gris sans calage */
 #panorama .pano-calage { display: flex; height: 40px; align-items: center; gap: 8px; padding: 0 13px; border-radius: 20px; }
 #panorama .pano-calage[hidden] { display: none; }
+/* Capture de diagnostic (essais sur le terrain) : image brute et données dessous */
+#panorama .pano-diagnostic { display: grid; width: 40px; height: 40px; flex: none; place-items: center; padding: 0; border-radius: 50%; }
+#panorama .pano-diagnostic[hidden] { display: none; }
+.pano-diagnostic svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
 #panorama .pano-calage span { white-space: nowrap; }
 .pano-calage i { width: 9px; height: 9px; flex: none; border-radius: 50%; background: var(--texte-2); }
 .pano-calage[data-etat='cale'] i, .pano-calage[data-etat='inclinaison'] i { background: #3ddc97; }
