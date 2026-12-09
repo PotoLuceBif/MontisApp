@@ -76,6 +76,17 @@ describe('Horizon : recalage sur l’image', () => {
     expect(Math.abs(r.inclinaison - 1)).toBeLessThan(0.4);
   });
 
+  it('cap douteux sur une crête qui penche : l’inclinaison est celle du cap de la boussole', () => {
+    // Une pente régulière : décaler le cap revient à décaler l'inclinaison, le cap ne peut pas être sûr
+    const pente = (cap) => 2 + 0.25 * ((((cap - 150 + 180) % 360) + 360) % 360 - 180);
+    const image = paysage(pente, VUE, { batiment: false });
+    const bords = carteBords(image, VUE.largeur, VUE.hauteur);
+    const r = calerHorizon(bords, VUE.largeur, VUE.hauteur, pente, { ...VUE, inclinaison: VUE.inclinaison - 1.5 });
+    expect(r.capFiable).toBe(false);
+    expect(r.cap).toBe(0);
+    expect(Math.abs(r.inclinaison - 1.5)).toBeLessThan(0.3);
+  });
+
   it('une image sans ciel (un mur) ne recale rien', () => {
     const alea = hasard(3);
     const image = new Uint8ClampedArray(VUE.largeur * VUE.hauteur * 4).map((_, i) => (i % 4 === 3 ? 255 : 120 + alea() * 30));
