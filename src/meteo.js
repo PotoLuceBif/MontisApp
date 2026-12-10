@@ -95,11 +95,11 @@ export function creerRadarPluie(map) {
     <section id="radar-vue-rainviewer" class="radar-source-vue" role="tabpanel" aria-labelledby="radar-source-rainviewer" hidden>
       <p class="radar-statut" role="status" aria-live="polite">${t('radar.activer')}</p>
       <div class="radar-controles" hidden>
-        <div class="radar-actions">
+        <div class="radar-actions garde-reduit">
           <button type="button" class="radar-lecture">${t('radar.lire')}</button>
           <button type="button" class="radar-actuel" ${ti('radar.actualiser')}>${t('radar.actualiser')}</button>
         </div>
-        <label class="radar-temps">
+        <label class="radar-temps garde-reduit">
           <span class="radar-heure"></span>
           <input class="radar-curseur" type="range" min="0" max="0" value="0" step="1" ${ta('aria-label', 'radar.image')}>
         </label>

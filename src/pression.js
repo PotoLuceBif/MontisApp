@@ -70,7 +70,7 @@ export function creerPression(map) {
   const panneau = document.createElement('div');
   panneau.className = 'pression';
   panneau.innerHTML = `
-    <div class="vent-temps">
+    <div class="vent-temps garde-reduit">
       <div class="vent-temps-heure"><strong data-pression-heure>—</strong><span data-pression-ecart></span></div>
       <button type="button" class="pression-lecture-bouton"></button>
       <input class="vent-temps-curseur" type="range" min="0" max="${ECHEANCE_MAX}" step="${PAS_ECHEANCE}" value="0" ${ta('aria-label', 'vent.echeance')}>

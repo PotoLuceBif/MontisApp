@@ -616,6 +616,9 @@ const ECRANS = [
   { nom: 'meteo-pression', actions: [vue({ center: [-10, 48], zoom: 2.8, bearing: 0, pitch: 0 }), module('radar'), attendre('.cartes-meteo-onglets'), clic('.cartes-meteo-onglets [data-carte="pression"]'), attendre('.pression-lecture:not(:empty)'), (p) => p.waitForTimeout(12000)] },
   { nom: 'meteo-pression-carte', actions: [vue({ center: [-10, 48], zoom: 2.8, bearing: 0, pitch: 0 }), module('radar'), attendre('.cartes-meteo-onglets'), clic('.cartes-meteo-onglets [data-carte="pression"]'), attendre('.pression-lecture:not(:empty)'), clic('#outil-rapide-panneau-meteo .outil-rapide-fermer'), (p) => p.waitForTimeout(12000)] },
   // Webcams (lot 4.4) : pins et groupes autour de Chamonix, fiche d'une webcam, bloc de la fiche d'une station
+  // Réduits, Pluie et Pression gardent leur curseur du temps (10 décembre 2026)
+  { nom: 'meteo-pression-reduit', actions: [vue({ center: [-10, 48], zoom: 2.8, bearing: 0, pitch: 0 }), module('radar'), attendre('.cartes-meteo-onglets'), clic('.cartes-meteo-onglets [data-carte="pression"]'), attendre('.pression-lecture:not(:empty)'), clicVisible('.outil-rapide-panneau:not([hidden]) .outil-rapide-reduire'), (p) => p.waitForTimeout(10000)] },
+  { nom: 'meteo-radar-reduit', actions: [module('radar'), attendre('.pluie-heure-barre'), clicVisible('.outil-rapide-panneau:not([hidden]) .outil-rapide-reduire'), (p) => p.waitForTimeout(6000)] },
   { nom: 'meteo-webcams', actions: [vue({ center: [6.87, 45.92], zoom: 11, bearing: 0, pitch: 0 }), module('webcams'), attendre('.webcam-pin'), (p) => p.waitForTimeout(3000)] },
   { nom: 'meteo-webcam-fiche', actions: [vue({ center: [6.87, 45.92], zoom: 11, bearing: 0, pitch: 0 }), module('webcams'), attendre('.webcam-pin'), (p) => p.waitForTimeout(1500), clicVisible('.webcam-pin'), attendre('.webcam-fiche'), (p) => p.waitForTimeout(2500)] },
   {
