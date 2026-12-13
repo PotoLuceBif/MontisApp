@@ -890,6 +890,8 @@
   "station-meteo.chargement": "Chargement de la météo…",
   "station-meteo.altitude": "Prévisions à {altitude} (altitude du modèle météo)",
   "station-meteo.neige": "neige {neige}",
+  "station-meteo.jours": "Les prochains jours",
+  "station-meteo.legende-jours": "Températures mini et maxi · risque de pluie, ou neige prévue · rafales maxi",
   "ski.type-mixte": "Mixte",
   "ski.type-alpin": "Alpin",
   "ski.type-fond": "Fond",

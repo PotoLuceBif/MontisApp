@@ -17,7 +17,7 @@ import { enAttente } from './demandes.js';
 import { chargerBulletin, chargerNeigeRecente, creerBulletinDetaille } from './bulletin-detaille.js';
 import { zonesExposees } from './bulletin-calcul.js';
 import { messageErreur } from './requete.js';
-import { chargerMeteoStation, creerBlocMeteoStation, messageMeteoStation, ouvrirMeteoLieu } from './station-meteo.js';
+import { chargerMeteoStation, creerBlocMeteoStation, messageMeteoStation } from './station-meteo.js';
 
 const URL_STATIONS = '/data/stations-ski.json';
 const URL_PHOTON = 'https://photon.komoot.io/api/';
@@ -247,7 +247,7 @@ function creerSkiPiste(map, { fermerMenu = () => {} } = {}) {
       };
     },
     peutVisiter: (feature) => !!feature?.properties.pistes,
-    ouvrirMeteo: (feature) => ouvrirPrevisions(feature),
+    ouvrirMeteo: () => montrerMeteo(),
     favoris,
     creerRecherche: (options) => creerRecherche(options),
     surChoix: () => chargerConditions(),
@@ -350,26 +350,18 @@ function creerSkiPiste(map, { fermerMenu = () => {} } = {}) {
 
   function creerOngletMeteo() {
     const etat = conditions.meteo?.feature === fiche.choisi ? conditions.meteo : null;
-    if (etat?.statut === 'ok') {
-      const feature = fiche.choisi;
-      return creerBlocMeteoStation(etat.donnees, { surPrevisions: () => ouvrirPrevisions(feature) });
-    }
+    if (etat?.statut === 'ok') return creerBlocMeteoStation(etat.donnees);
     if (etat?.statut === 'erreur') return el('div', 'rando-attente', messageMeteoStation(etat.erreur));
     const attente = el('div', 'rando-attente');
     attente.append(el('span', 'rech-attente'), t('station-meteo.chargement'));
     return attente;
   }
 
-  // Météo › Conditions locales sur la station ; sa croix ramène à la fiche, sur l'onglet Météo. Pendant une visite,
-  // la fiche reste : la visite continue derrière le panneau Météo
-  function ouvrirPrevisions(feature) {
-    const enVisite = fiche.enVisite;
-    if (!enVisite) fiche.fermer();
-    ouvrirMeteoLieu(feature.geometry.coordinates, () => {
-      ongletFiche = 'meteo';
-      if (enVisite) fiche.rendre();
-      else if (actif) fiche.ouvrir(feature, false);
-    });
+  // Bouton Météo de la visite : la fiche se déplie sur son onglet Météo, sans autre fenêtre par-dessus
+  function montrerMeteo() {
+    ongletFiche = 'meteo';
+    chargerConditions();
+    fiche.deplier();
   }
 
   function creerOngletSecurite() {

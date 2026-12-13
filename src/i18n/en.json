@@ -890,6 +890,8 @@
   "station-meteo.chargement": "Loading the weather…",
   "station-meteo.altitude": "Forecast at {altitude} (weather model altitude)",
   "station-meteo.neige": "snow {neige}",
+  "station-meteo.jours": "Coming days",
+  "station-meteo.legende-jours": "Min and max temperature · chance of rain, or snowfall · max gusts",
   "ski.type-mixte": "Mixed",
   "ski.type-alpin": "Alpine",
   "ski.type-fond": "XC",

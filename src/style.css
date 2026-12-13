@@ -3478,6 +3478,16 @@ body:has(#menu-tiroir.ouvert) .hl-pastille { visibility: hidden; }
 .ski-neige, .ski-securite { display: grid; gap: 8px; padding: 0 14px; }
 .station-meteo { display: grid; gap: 8px; padding: 0 14px 4px; }
 .station-meteo .point-frise { padding-bottom: 2px; }
+.station-meteo-liste { display: grid; gap: 2px; }
+.station-meteo-jour { display: grid; grid-template-columns: minmax(64px, 1fr) 26px minmax(72px, auto) minmax(48px, auto) minmax(56px, auto); align-items: center; gap: 8px; min-height: 36px; padding: 0 4px; border-radius: 8px; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.station-meteo-jour:nth-child(odd) { background: var(--surface-2); }
+.station-meteo-jour .meteo-icone { width: 24px; height: 24px; }
+.station-meteo-jour .meteo-icone svg { width: 20px; height: 20px; }
+.station-meteo-nom { font-weight: 600; text-transform: capitalize; }
+.station-meteo-temp { text-align: right; }
+.station-meteo-eau, .station-meteo-vent { color: var(--texte-2); text-align: right; }
+.station-meteo-eau.neige { color: var(--texte); font-weight: 600; }
+.station-meteo-legende { margin-top: 6px; color: var(--texte-2); font-size: 11.5px; }
 .ski-neige-points { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
 .ski-neige-point { display: grid; gap: 1px; padding: 8px 10px; border: 1px solid var(--bord); border-radius: 10px; background: var(--surface-2); }
 .ski-neige-lieu, .ski-neige-legende, .ski-neige-details { color: var(--texte-2); font-size: 11px; }

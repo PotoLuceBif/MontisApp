@@ -401,6 +401,12 @@ export function creerFicheLieu(map, { id, visite, textes, decrire, peutVisiter, 
       }
       void lancerVisite(feature);
     },
+    // Rouvre la fiche réduite (bouton Météo d'une visite)
+    deplier() {
+      reduite = false;
+      rendre();
+      surChangement();
+    },
     get choisi() {
       return choisi;
     },

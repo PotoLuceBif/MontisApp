@@ -655,18 +655,18 @@ const ECRANS = [
         await page.press('.ski .rando-champ', 'Enter');
         await page.waitForTimeout(6000);
       }, clicVisible('#ski-fiche .rando-fiche-reduire:not(.ski-fiche-chercher):not(.ski-fiche-favori)'), clicVisible('#ski-fiche .ski-onglets button:nth-child(4)'), attendre('#ski-fiche .station-meteo'), (p) => p.waitForTimeout(1500)] },
-  { nom: 'visite-meteo-previsions', simuler: true, actions: [module('ski'), async (page) => {
+  { nom: 'visite-meteo-bouton', simuler: true, actions: [module('ski'), async (page) => {
         await page.fill('.ski .rando-champ', 'Chamonix');
         await page.waitForTimeout(1500);
         await page.press('.ski .rando-champ', 'Enter');
         await page.waitForTimeout(6000);
-      }, clicVisible('#ski-fiche .visite-option-meteo'), (p) => p.waitForTimeout(4000)] },
-  { nom: 'visite-meteo-retour', simuler: true, actions: [module('ski'), async (page) => {
+      }, clicVisible('#ski-fiche .visite-option-meteo'), attendre('#ski-fiche .station-meteo'), (p) => p.waitForTimeout(1500)] },
+  { nom: 'visite-meteo-jours', simuler: true, actions: [module('ski'), async (page) => {
         await page.fill('.ski .rando-champ', 'Chamonix');
         await page.waitForTimeout(1500);
         await page.press('.ski .rando-champ', 'Enter');
         await page.waitForTimeout(6000);
-      }, clicVisible('#ski-fiche .visite-option-meteo'), (p) => p.waitForTimeout(3000), clicVisible('.outil-rapide-panneau:not([hidden]) .outil-rapide-fermer'), (p) => p.waitForTimeout(2500)] },
+      }, clicVisible('#ski-fiche .visite-option-meteo'), attendre('#ski-fiche .station-meteo-jours'), defiler('#ski-fiche .station-meteo-jours'), (p) => p.waitForTimeout(1500)] },
   { nom: 'meteo-radar-pastille', actions: [module('radar'), (p) => p.waitForTimeout(1500), clic('#outil-rapide-panneau-meteo .outil-rapide-fermer')] },
   { nom: 'meteo-vent-pastille', actions: [module('vent'), (p) => p.waitForTimeout(1500), module('relief')] },
   // Appui sur la pastille du vent : le panneau Carte se ferme, celui du vent revient
