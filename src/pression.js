@@ -81,8 +81,8 @@ export function creerPression(map) {
       <div class="pression-degrade" style="background: ${DEGRADE}"></div>
       <div class="pression-bornes">${BORNES_LEGENDE.map((hpa) => `<span style="left: ${position(hpa).toFixed(1)}%">${hpa}</span>`).join('')}</div>
       <div class="pression-cles">
-        <span><b style="color: ${BLEU_D}">D</b> ${tt('pression.depression')}</span>
-        <span><b style="color: ${ROUGE_A}">A</b> ${tt('pression.anticyclone')}</span>
+        <span><b style="color: ${BLEU_D}">${tt('pression.lettre-D')}</b> ${tt('pression.depression')}</span>
+        <span><b style="color: ${ROUGE_A}">${tt('pression.lettre-A')}</b> ${tt('pression.anticyclone')}</span>
       </div>
     </div>
     <p class="pression-lecture" aria-live="polite"></p>
@@ -232,7 +232,7 @@ export function creerPression(map) {
       map.addLayer({
         id: CENTRES, type: 'symbol', source: CENTRES,
         layout: {
-          'text-field': ['format', ['get', 'type'], { 'font-scale': 1.7 }, '\n', {}, ['to-string', ['get', 'hpa']], { 'font-scale': 0.75 }],
+          'text-field': ['format', ['get', 'lettre'], { 'font-scale': 1.7 }, '\n', {}, ['to-string', ['get', 'hpa']], { 'font-scale': 0.75 }],
           'text-font': POLICE_GRAS, 'text-size': 15, 'text-line-height': 1.05, 'text-allow-overlap': false,
         },
         paint: {
@@ -260,7 +260,7 @@ export function creerPression(map) {
         },
         centres: {
           type: 'FeatureCollection',
-          features: centresPression(carte.grille, champ).map(({ type, lng, lat, hpa }) => ({ type: 'Feature', properties: { type: t(`pression.lettre-${type}`), hpa }, geometry: { type: 'Point', coordinates: [lng, lat] } })),
+          features: centresPression(carte.grille, champ).map(({ type, lng, lat, hpa }) => ({ type: 'Feature', properties: { type, lettre: t(`pression.lettre-${type}`), hpa }, geometry: { type: 'Point', coordinates: [lng, lat] } })),
         },
       });
       while (traces.size > HEURES_GARDEES) traces.delete(traces.keys().next().value);
