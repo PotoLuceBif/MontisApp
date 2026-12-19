@@ -132,7 +132,7 @@ export function creerFavoris(cle) {
 // `rendreCorps(carte, feature)` ajoute le contenu ; `rendreActions(actions, contenu)` complète le pied.
 // `creerRecherche` construit la recherche d'un autre lieu. `surChoix` et `surChangement` préviennent
 // l'activité (conditions à charger, repères à redessiner).
-export function creerFicheLieu(map, { id, visite, textes, decrire, peutVisiter, favoris, rendreCorps, rendreActions = () => {}, creerRecherche, surChoix = () => {}, surChangement = () => {}, surFavori = () => {} }) {
+export function creerFicheLieu(map, { id, visite, textes, decrire, peutVisiter, ouvrirMeteo = null, favoris, rendreCorps, rendreActions = () => {}, creerRecherche, surChoix = () => {}, surChangement = () => {}, surFavori = () => {} }) {
   let actif = false;
   let ecouteurPose = false;
   let choisi = null;
@@ -276,7 +276,10 @@ export function creerFicheLieu(map, { id, visite, textes, decrire, peutVisiter, 
     }
     carte.append(entete);
     // Toujours visibles pendant la visite, même fiche réduite
-    if (etatVisite === 'active') carte.append(visite.creerOptions({ surChangement: placerRecherche }));
+    if (etatVisite === 'active') {
+      const lieu = choisi;
+      carte.append(visite.creerOptions({ surChangement: placerRecherche, meteo: ouvrirMeteo && (() => ouvrirMeteo(lieu)) }));
+    }
     majReduction();
 
     const contenu = rendreCorps(carte, choisi);
@@ -397,6 +400,12 @@ export function creerFicheLieu(map, { id, visite, textes, decrire, peutVisiter, 
         surChoix(feature);
       }
       void lancerVisite(feature);
+    },
+    // Rouvre la fiche réduite (bouton Météo d'une visite)
+    deplier() {
+      reduite = false;
+      rendre();
+      surChangement();
     },
     get choisi() {
       return choisi;

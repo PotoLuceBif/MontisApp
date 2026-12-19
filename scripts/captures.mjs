@@ -634,6 +634,41 @@ const ECRANS = [
       (p) => p.waitForTimeout(2500),
     ],
   },
+  // Onglet Météo de la fiche d'une station (9 décembre 2026), hors visite puis pendant une visite ; « Prévisions sur
+  // 5 jours » ouvre Météo locale par-dessus la visite
+  {
+    nom: 'ski-station-meteo',
+    simuler: true,
+    actions: [
+      module('ski'),
+      async (page) => {
+        await page.fill('.ski .rando-champ', 'Brévent');
+        await page.waitForTimeout(1500);
+      },
+      clicVisible('.ski .ski-item-infos'),
+      clicVisible('#ski-fiche .ski-onglets button:nth-child(4)'),
+      attendre('#ski-fiche .station-meteo'),
+      (p) => p.waitForTimeout(1500),
+    ],
+  },
+  { nom: 'visite-meteo', simuler: true, actions: [module('ski'), async (page) => {
+        await page.fill('.ski .rando-champ', 'Chamonix');
+        await page.waitForTimeout(1500);
+        await page.press('.ski .rando-champ', 'Enter');
+        await page.waitForTimeout(6000);
+      }, clicVisible('#ski-fiche .rando-fiche-reduire:not(.ski-fiche-chercher):not(.ski-fiche-favori)'), clicVisible('#ski-fiche .ski-onglets button:nth-child(4)'), attendre('#ski-fiche .station-meteo'), (p) => p.waitForTimeout(1500)] },
+  { nom: 'visite-meteo-bouton', simuler: true, actions: [module('ski'), async (page) => {
+        await page.fill('.ski .rando-champ', 'Chamonix');
+        await page.waitForTimeout(1500);
+        await page.press('.ski .rando-champ', 'Enter');
+        await page.waitForTimeout(6000);
+      }, clicVisible('#ski-fiche .visite-option-meteo'), attendre('#ski-fiche .station-meteo'), (p) => p.waitForTimeout(1500)] },
+  { nom: 'visite-meteo-jours', simuler: true, actions: [module('ski'), async (page) => {
+        await page.fill('.ski .rando-champ', 'Chamonix');
+        await page.waitForTimeout(1500);
+        await page.press('.ski .rando-champ', 'Enter');
+        await page.waitForTimeout(6000);
+      }, clicVisible('#ski-fiche .visite-option-meteo'), attendre('#ski-fiche .station-meteo-jours'), defiler('#ski-fiche .station-meteo-jours'), (p) => p.waitForTimeout(1500)] },
   { nom: 'meteo-radar-pastille', actions: [module('radar'), (p) => p.waitForTimeout(1500), clic('#outil-rapide-panneau-meteo .outil-rapide-fermer')] },
   { nom: 'meteo-vent-pastille', actions: [module('vent'), (p) => p.waitForTimeout(1500), module('relief')] },
   // Appui sur la pastille du vent : le panneau Carte se ferme, celui du vent revient

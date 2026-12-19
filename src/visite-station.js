@@ -67,6 +67,7 @@ const CLASSES_PENTES = [
   ['visite.45-plus', '#c98abf'],
 ];
 const ICONE_COURBES = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 18c3-1 4-5 9-5s6 4 9 5"/><path d="M6 13c2-.8 3-4 6-4s4 3.2 6 4"/><path d="M9.5 8c.9-.6 1.4-2 2.5-2s1.600 1.400 2.500 2"/></svg>';
+const ICONE_METEO = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M7 18h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.2 9.6 4.2 4.2 0 0 0 7 18z"/></svg>';
 const ICONE_SOLEIL = '<svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>';
 // Ombre du soleil pendant la visite : même mécanique que Carte › Relief (ombres.js)
 const COUCHE_OMBRE_SOLEIL = 'visite-ombre-soleil';
@@ -1020,7 +1021,8 @@ export function creerVisiteStation(map, {
   }
 
   // Le fond et ses calques, tels qu'ils s'affichent dans la fiche de la visite
-  function creerOptions({ surChangement = () => {} } = {}) {
+  // `meteo` : ouvre Météo › Conditions locales sur la station, la visite continue derrière
+  function creerOptions({ surChangement = () => {}, meteo = null } = {}) {
     const bloc = document.createElement('div');
     bloc.className = 'ski-visite-calques';
 
@@ -1080,7 +1082,19 @@ export function creerVisiteStation(map, {
     recentrage.setAttribute('aria-label', t('visite.recentrer'));
     recentrage.addEventListener('click', () => recentrer());
 
-    bloc.append(courbes, pentes, ombres, recentrage, legende, reglageSoleil.element, choix);
+    const boutons = [courbes, pentes, ombres];
+    if (meteo) {
+      const bouton = document.createElement('button');
+      bouton.type = 'button';
+      bouton.className = 'ski-visite-calque visite-option-meteo';
+      bouton.innerHTML = ICONE_METEO;
+      bouton.append(t('visite.meteo'));
+      bouton.title = t('visite.meteo-aide');
+      bouton.setAttribute('aria-label', t('visite.meteo-aide'));
+      bouton.addEventListener('click', meteo);
+      boutons.push(bouton);
+    }
+    bloc.append(...boutons, recentrage, legende, reglageSoleil.element, choix);
     choixFond.add(bloc);
     majOmbresVisite();
     return bloc;
