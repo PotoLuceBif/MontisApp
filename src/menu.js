@@ -243,7 +243,12 @@ export function initMenu(map) {
   }
 
   // Réduit : seule la barre de titre reste, avec ce qui est ouvert dedans ; tout le reste est gardé tel quel
+  // Ce qui porte `garde-reduit` et se voit reste dans la barre réduite : le curseur du temps de la pluie et de la
+  // pression (demande du propriétaire du 10 décembre 2026), pour faire défiler les heures en voyant la carte
   function reduirePanneau(panneau, reduit) {
+    if (reduit && !panneau.classList.contains('reduit')) {
+      panneau.classList.toggle('garde-temps', [...panneau.querySelectorAll('.garde-reduit')].some((e) => e.getClientRects().length));
+    }
     panneau.classList.toggle('reduit', reduit);
     const bouton = panneau.querySelector('.outil-rapide-reduire');
     if (!bouton) return;
