@@ -65,6 +65,28 @@ export function estNeige(precipitation, chuteNeige) {
   return chuteNeige * 0.7 >= precipitation / 2;
 }
 
+// Neige qui tombe sur les heures montrées, en cm. La part de neige vient du modèle (température de l'air en altitude
+// et au sol) : plus juste qu'un seuil fixe à 0 ou 2 °C, la neige tombant parfois à +2 et la pluie à −1.
+export function cumulNeige(chutes, indices) {
+  return indices.reduce((somme, index) => somme + (chutes?.[index] > 0 ? chutes[index] : 0), 0);
+}
+
+// Épisodes de neige : rangs du début et de la fin dans `indices`, et leur cumul. Deux heures sans neige au plus ne
+// coupent pas un épisode ; moins d'un millimètre en tout ne compte pas
+export function periodesNeige(chutes, indices) {
+  const periodes = [];
+  indices.forEach((index, rang) => {
+    const cm = chutes?.[index];
+    if (!(cm > 0)) return;
+    const derniere = periodes.at(-1);
+    if (derniere && rang - derniere.fin <= 3) {
+      derniere.fin = rang;
+      derniere.cm += cm;
+    } else periodes.push({ debut: rang, fin: rang, cm });
+  });
+  return periodes.filter((p) => p.cm >= 0.1);
+}
+
 // Indices où la frise change de jour (minuit), pour les séparer
 export function changementsDeJour(heures, indices) {
   return indices.filter((index, rang) => rang > 0 && heures[index].slice(0, 10) !== heures[indices[rang - 1]].slice(0, 10));

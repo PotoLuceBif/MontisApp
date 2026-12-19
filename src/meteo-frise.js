@@ -7,14 +7,17 @@ import {
   bornesEchelle,
   changementsDeJour,
   couleurTemperature,
+  cumulNeige,
   directionMoyenne,
   estNeige,
   niveauOrage,
+  periodesNeige,
   plafondPluie,
   plafondVent,
 } from './frise-calcul.js';
 import {
   formatAltitude,
+  formatCumulNeige,
   formatNeige,
   formatPluie,
   formatTemp,
@@ -24,6 +27,7 @@ import {
   versAltitude,
   versTemp,
 } from './unites.js';
+import { creerFlocon } from './meteo-icone.js';
 import { lire, ecrire } from './reglages.js';
 import { nomJour, t, ta, ti, poser } from './i18n.js';
 
@@ -57,6 +61,7 @@ const ECART = 7;
 const AXE = 18;
 const MARGE = 2;
 const FLECHES = 13; // flèches de direction sous le vent
+const BANDE_NEIGE = 16; // flocon et centimètres au-dessus des barres, s'il neige
 const CLE_REGLAGE = 'meteo-frise-lignes';
 
 const NIVEAUX_ORAGE = ['frise.orage-0', 'frise.orage-1', 'frise.orage-2', 'frise.orage-3'];
@@ -73,6 +78,7 @@ export function creerFrise({ lignes = null, choix = true, onHeure = () => {} } =
       </button>` : ''}
     </div>
     ${choix ? `<div class="frise-choix" role="group" hidden ${ta('aria-label', 'frise.lignes-aria')}></div>` : ''}
+    <p class="frise-neige" hidden></p>
     <canvas class="frise-graphique" tabindex="0" role="img" ${ta('aria-label', 'frise.aria')}></canvas>
     <div class="frise-lecture" aria-live="polite"></div>
     <p class="frise-legende" hidden></p>
@@ -81,6 +87,7 @@ export function creerFrise({ lignes = null, choix = true, onHeure = () => {} } =
   const canvas = section.querySelector('canvas');
   const lecture = section.querySelector('.frise-lecture');
   const note = section.querySelector('.frise-note');
+  const ligneNeige = section.querySelector('.frise-neige');
   const legendeOrage = section.querySelector('.frise-legende');
   const boutonLignes = section.querySelector('.frise-bouton-lignes');
   const zoneChoix = section.querySelector('.frise-choix');
@@ -153,7 +160,8 @@ export function creerFrise({ lignes = null, choix = true, onHeure = () => {} } =
   construireChoix();
 
   // --- Géométrie ---
-  const hauteurLigne = (id) => LEGENDE + LIGNES[id] + (id === 'vent' ? FLECHES : 0);
+  const neiges = () => periodesNeige(donnees?.snowfall, indices);
+  const hauteurLigne = (id) => LEGENDE + LIGNES[id] + (id === 'vent' ? FLECHES : 0) + (id === 'precipitations' && neiges().length ? BANDE_NEIGE : 0);
   const hauteurTotale = () => affichees().reduce((total, id) => total + hauteurLigne(id) + ECART, MARGE) + AXE;
   const xCentre = (rang) => MARGE + (rang + 0.5) * pas;
   const xBord = (rang) => MARGE + rang * pas;
@@ -326,17 +334,57 @@ export function creerFrise({ lignes = null, choix = true, onHeure = () => {} } =
     return { yDe, champ: 'temperature_2m', couleur: (v) => couleurTemperature(v) ?? c.chaud };
   }
 
+  // Flocon à trois branches, dessiné au trait
+  function dessinerFlocon(x, y, rayon) {
+    ctx.beginPath();
+    for (let k = 0; k < 3; k += 1) {
+      const a = Math.PI / 2 + (k * Math.PI) / 3;
+      ctx.moveTo(x - Math.cos(a) * rayon, y - Math.sin(a) * rayon);
+      ctx.lineTo(x + Math.cos(a) * rayon, y + Math.sin(a) * rayon);
+    }
+    ctx.stroke();
+  }
+
+  // Au-dessus de chaque épisode de neige : un trait sur sa durée, un flocon et ses centimètres
+  function dessinerNeige(c, periodes, haut) {
+    ctx.save();
+    ctx.font = `700 11px ${c.police}`;
+    ctx.textBaseline = 'alphabetic';
+    ctx.textAlign = 'left';
+    ctx.strokeStyle = c.neige;
+    ctx.lineCap = 'round';
+    let libre = MARGE;
+    periodes.forEach((p) => {
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(xBord(p.debut) + 1, haut + BANDE_NEIGE - 2);
+      ctx.lineTo(xBord(p.fin + 1) - 1, haut + BANDE_NEIGE - 2);
+      ctx.stroke();
+      const texte = formatCumulNeige(p.cm);
+      const l = ctx.measureText(texte).width + 13;
+      const x = Math.max(MARGE, Math.min(largeur - MARGE - l, (xBord(p.debut) + xBord(p.fin + 1) - l) / 2));
+      if (x < libre) return; // deux épisodes serrés : le second garde son trait, son cumul est dans le total
+      libre = x + l + 6;
+      ctx.lineWidth = 1.3;
+      dessinerFlocon(x + 4.5, haut + 6, 4.5);
+      ctx.fillStyle = c.texte;
+      ctx.fillText(texte, x + 13, haut + 10);
+    });
+    ctx.restore();
+  }
+
   function dessinerPrecipitations(c, y) {
     const total = indices.reduce((somme, _, rang) => somme + (valeur('precipitation', rang) || 0), 0);
-    const neige = indices.reduce((somme, _, rang) => somme + (valeur('snowfall', rang) || 0), 0);
+    const periodes = neiges();
     const resume = total < 0.05
       ? t('frise.sec')
-      : neige >= 0.5
-        ? t('frise.total-neige', { pluie: formatPluie(total), neige: formatNeige(neige) })
+      : periodes.length
+        ? t('frise.total-eau', { pluie: formatPluie(total) })
         : t('frise.total', { valeur: formatPluie(total) });
     legende(c, y, 'precipitations', t('frise.precipitations'), resume);
-    const haut = y + LEGENDE;
+    const haut = y + LEGENDE + (periodes.length ? BANDE_NEIGE : 0);
     const h = LIGNES.precipitations;
+    if (periodes.length) dessinerNeige(c, periodes, y + LEGENDE);
     const plafond = plafondPluie(indices.map((_, rang) => valeur('precipitation', rang)));
     ctx.fillStyle = c.bord;
     ctx.fillRect(MARGE, haut + h - 0.5, largeur - 2 * MARGE, 1);
@@ -680,6 +728,23 @@ export function creerFrise({ lignes = null, choix = true, onHeure = () => {} } =
     lecture.textContent = [t('frise.heure-lue', { jour, heure: etiquetteHeure(heure) }), ...morceaux].join('. ');
   }
 
+  // Neige des heures montrées, en clair : « 18 cm de neige · 6h à 16h »
+  function majNeige() {
+    const periodes = visibles.includes('precipitations') ? neiges() : [];
+    ligneNeige.hidden = !periodes.length;
+    ligneNeige.replaceChildren();
+    if (!periodes.length) return;
+    const heures = indices.map((index) => donnees.time[index]);
+    const debut = heures[periodes[0].debut];
+    const fin = heures[periodes.at(-1).fin];
+    const moment = (heure) => (heure.slice(0, 10) === heures[0].slice(0, 10) ? '' : `${nomJour(new Date(`${heure.slice(0, 10)}T12:00:00`), 'short')} `) + etiquetteHeure(heure);
+    const cumul = document.createElement('strong');
+    cumul.textContent = t('frise.neige-cumul', { neige: formatCumulNeige(cumulNeige(donnees.snowfall, indices)) });
+    const quand = document.createElement('span');
+    quand.textContent = debut === fin ? t('frise.neige-vers', { heure: moment(debut) }) : t('frise.neige-periode', { debut: moment(debut), fin: moment(fin) });
+    ligneNeige.append(creerFlocon(), cumul, quand);
+  }
+
   function majNote() {
     const lignes = affichees();
     legendeOrage.hidden = !lignes.includes('orage');
@@ -720,6 +785,7 @@ export function creerFrise({ lignes = null, choix = true, onHeure = () => {} } =
     curseur = Math.max(0, Math.min(indices.length - 1, curseur));
     redimensionner();
     afficherLecture();
+    majNeige();
     majNote();
   }
 

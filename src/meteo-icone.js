@@ -18,6 +18,15 @@ export function typeMeteo(code) {
   return 'nuage';
 }
 
+// Petit flocon, devant une hauteur de neige (dessiné : le caractère « ❄ » devient un émoji bleu sur certains téléphones)
+export function creerFlocon() {
+  const flocon = document.createElement('span');
+  flocon.className = 'flocon';
+  flocon.setAttribute('aria-hidden', 'true');
+  flocon.innerHTML = '<svg viewBox="0 0 24 24" focusable="false"><path d="M12 2v20M3.3 7l17.4 10M20.7 7 3.3 17M9 3.5l3 3 3-3M9 20.5l3-3 3 3M3 11l4.1-1.1L6 5.8M21 13l-4.1 1.1 1.1 4.1M18 5.8l-1.1 4.1L21 11M6 18.2l1.1-4.1L3 13"/></svg>';
+  return flocon;
+}
+
 export function creerIconeMeteo(code) {
   const type = typeMeteo(code);
   const dessins = {

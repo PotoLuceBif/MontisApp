@@ -3,10 +3,12 @@ import {
   couleurTemperature,
   bornesEchelle,
   changementsDeJour,
+  cumulNeige,
   directionMoyenne,
   estNeige,
   indicesHeures,
   niveauOrage,
+  periodesNeige,
   plafondPluie,
   plafondVent,
 } from '../src/frise-calcul.js';
@@ -91,6 +93,25 @@ describe('estNeige', () => {
     expect(estNeige(1.4, 2)).toBe(true);
     expect(estNeige(2, 0.2)).toBe(false);
     expect(estNeige(0, 0)).toBe(false);
+  });
+});
+
+describe('neige prévue', () => {
+  const chutes = [0, 1.2, 0.8, 0, 0, 1, 0, 0, 0, 0, 2, null, 0.04];
+  const tout = chutes.map((_, i) => i);
+  it('additionne les heures montrées seulement', () => {
+    expect(cumulNeige(chutes, tout)).toBeCloseTo(5.04);
+    expect(cumulNeige(chutes, [2, 3, 5])).toBeCloseTo(1.8);
+    expect(cumulNeige(undefined, tout)).toBe(0);
+  });
+  it('réunit les heures proches en un épisode', () => {
+    const p = periodesNeige(chutes, tout);
+    expect(p.map(({ debut, fin }) => [debut, fin])).toEqual([[1, 5], [10, 12]]);
+    expect(p[0].cm).toBeCloseTo(3);
+  });
+  it("ignore des traces et l'absence de donnée", () => {
+    expect(periodesNeige([0, 0.05, 0], [0, 1, 2])).toEqual([]);
+    expect(periodesNeige(undefined, [0, 1])).toEqual([]);
   });
 });
 
