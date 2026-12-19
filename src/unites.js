@@ -71,6 +71,8 @@ export const formatTemp = (c, { court = false } = {}) =>
 // ---------- Précipitations ----------
 export const formatPluie = (mm) => (imperial() ? `${nombre(mm / 25.4, 2)} in` : `${nombre(mm, 1)} mm`);
 export const formatNeige = (cm) => (imperial() ? `${nombre(cm / 2.54, 1)} in` : `${nombre(cm, 1)} cm`);
+// Un cumul de neige : au dixième sous 10 cm, entier au-delà (le modèle n'est pas plus précis)
+export const formatCumulNeige = (cm) => (cm >= 10 && !imperial() ? `${nombre(Math.round(cm), 0)} cm` : formatNeige(cm));
 export const uniteNeige = () => (imperial() ? 'in' : 'cm');
 export const versNeige = (cm) => (imperial() ? cm / 2.54 : cm);
 

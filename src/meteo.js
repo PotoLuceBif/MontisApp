@@ -2,16 +2,16 @@ import { lire, ecrire } from './reglages.js';
 import { Marker } from 'maplibre-gl';
 import { auRetourDuReseau, dateHorsLigne, estHorsLigne, texteDonneesDu } from './hors-ligne.js';
 import { DECALAGE_PIN, creerPinSeul } from './pins.js';
-import { formatAltitude, formatNeige, formatPluie, formatTemp, formatVent } from './unites.js';
+import { formatAltitude, formatCumulNeige, formatNeige, formatPluie, formatTemp, formatVent } from './unites.js';
 import { langue, surPreferences } from './preferences.js';
 import { formatDate, heureCourte, nomJour, surLangue, t, ta, ti, tt, poser } from './i18n.js';
 import { pointCardinal } from './vent-calcul.js';
 import { creerSectionSoleil } from './meteo-soleil.js';
-import { creerIconeMeteo, descriptionMeteo } from './meteo-icone.js';
+import { creerFlocon, creerIconeMeteo, descriptionMeteo } from './meteo-icone.js';
 import { decalageAppareil } from './soleil.js';
 import { MINI_PLUIE, creerPastilleCouche } from './couches-actives.js';
 import { creerFrise } from './meteo-frise.js';
-import { couleurTemperature, indicesHeures } from './frise-calcul.js';
+import { couleurTemperature, cumulNeige, indicesHeures } from './frise-calcul.js';
 import { erreurHttp, messageErreur, requete as requeteReseau } from './requete.js';
 import { choisirEndroit } from './choix-endroit.js';
 import { hauteurBarre, quartsAVenir, resumePluie } from './pluie-heure-calcul.js';
@@ -833,6 +833,10 @@ export function creerConditionsLocales(map) {
       neige.textContent = Number.isFinite(donnees.snowfall?.[index])
         ? t('meteo.neige', { valeur: formatNeige(donnees.snowfall[index]) })
         : t('meteo.neige-vide');
+      if (donnees.snowfall?.[index] >= 0.05) {
+        neige.className = 'meteo-neige';
+        neige.replaceChildren(creerFlocon(), formatNeige(donnees.snowfall[index]));
+      }
       const vent = document.createElement('span');
       vent.textContent = Number.isFinite(donnees.wind_gusts_10m?.[index])
         ? t('meteo.rafales-court', { valeur: formatVent(donnees.wind_gusts_10m[index]) })
@@ -890,6 +894,7 @@ export function creerConditionsLocales(map) {
 
     previsionsJournalieres = daily;
     jours.replaceChildren();
+    const heuresPrevues = previsionsHoraires?.time ?? [];
     for (let index = 0; index < 5; index += 1) {
       const date = daily.time[index];
       const bouton = document.createElement('button');
@@ -906,6 +911,9 @@ export function creerConditionsLocales(map) {
       const probabilitePluie = Number.isFinite(daily.precipitation_probability_max[index])
         ? Math.round(daily.precipitation_probability_max[index])
         : null;
+      // Neige du jour, heures passées d'aujourd'hui exclues : le même total que la frise de ce jour
+      const neigeJour = cumulNeige(previsionsHoraires?.snowfall, indicesHeures(heuresPrevues, heureActuelle || '', date));
+      const ilNeige = neigeJour >= 0.1;
       bouton.setAttribute(
         'aria-label',
         t('meteo.jour-aria', {
@@ -914,7 +922,7 @@ export function creerConditionsLocales(map) {
           min: minimum,
           max: maximum,
           pluie: probabilitePluie === null ? t('meteo.indisponible') : t('meteo.pour-cent', { n: probabilitePluie }),
-        })
+        }) + (ilNeige ? `, ${t('frise.neige-cumul', { neige: formatCumulNeige(neigeJour) })}` : '')
       );
 
       const nom = document.createElement('span');
@@ -927,13 +935,20 @@ export function creerConditionsLocales(map) {
       temperature.textContent = `${minimum} / ${maximum}`;
       const pluie = document.createElement('span');
       pluie.className = 'meteo-jour-pluie';
-      pluie.textContent = probabilitePluie === null ? t('meteo.pluie-vide') : t('meteo.pluie-pourcent', { n: probabilitePluie });
+      pluie.textContent = probabilitePluie === null ? t('meteo.pluie-vide') : t(ilNeige ? 'meteo.risque-pourcent' : 'meteo.pluie-pourcent', { n: probabilitePluie });
       const vent = document.createElement('span');
       vent.className = 'meteo-jour-vent';
       vent.textContent = Number.isFinite(daily.wind_speed_10m_max[index])
         ? t('meteo.vent', { valeur: formatVent(daily.wind_speed_10m_max[index]) })
         : t('meteo.vent-vide');
-      bouton.append(nom, icone, temperature, pluie, vent);
+      bouton.append(nom, icone, temperature);
+      if (ilNeige) {
+        const neige = document.createElement('span');
+        neige.className = 'meteo-neige';
+        neige.append(creerFlocon(), formatCumulNeige(neigeJour));
+        bouton.append(neige);
+      }
+      bouton.append(pluie, vent);
       jours.appendChild(bouton);
     }
 

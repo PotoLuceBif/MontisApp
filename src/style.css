@@ -2056,12 +2056,22 @@ body:has(#menu-tiroir.ouvert) #barre-haut { left: calc(min(352px, 88vw) + 22px);
 .meteo-heure { cursor: pointer; transition: border-color 0.15s ease, background 0.15s ease; }
 .meteo-heure.lue { border-color: var(--accent); background: var(--accent-doux); }
 
+/* Neige prévue (demande du propriétaire du 19 décembre 2026) : flocon et centimètres */
+.flocon { display: inline-flex; flex: none; color: var(--frise-flocon); }
+.flocon svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.meteo-neige { display: inline-flex; align-items: center; gap: 4px; color: var(--texte); font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+.frise-neige { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 7px; margin: 0; color: var(--texte-2); font-size: 12px; }
+.frise-neige[hidden] { display: none; }
+.frise-neige strong { color: var(--texte); font-size: 14px; }
+.frise-neige .flocon svg { width: 18px; height: 18px; }
+
 /* Frise météo heure par heure (meteo-frise.js) */
 :root {
   --frise-chaud: #d9730d;
   --frise-froid: #3f7fc4;
   --frise-pluie: #2f86c9;
   --frise-neige: #8eaed3;
+  --frise-flocon: #3f7fc4;
   --frise-iso: #2f7fbf;
   --orage-1: #c99a00;
   --orage-2: #df6718;
@@ -2072,6 +2082,7 @@ body:has(#menu-tiroir.ouvert) #barre-haut { left: calc(min(352px, 88vw) + 22px);
   --frise-froid: #7fb6ea;
   --frise-pluie: #5daee6;
   --frise-neige: #dce9ff;
+  --frise-flocon: #bcd8ff;
   --frise-iso: #8fd0ff;
   --orage-1: #f2d14b;
   --orage-2: #ff9b45;

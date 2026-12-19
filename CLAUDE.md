@@ -242,7 +242,7 @@ src/                    Tout le code (détail ci-dessous)
 | Fichier | Rôle |
 |---|---|
 | `meteo.js`, `meteo-icone.js` | Conditions locales et prévisions, radar de pluie (onglet Pluie de « Pluie et pression » : une couche par image, fondu de l'une à l'autre, défilement des deux dernières heures à l'ouverture, heure relative « il y a 20 min », légende des intensités d'après la palette « Universal Blue » de RainViewer ; en tête, « Pluie dans les 2 heures » au centre de la carte, quart d'heure par quart d'heure, `minutely_15` d'Open-Meteo, réponse gardée 5 min, 4 décembre 2026) ; pictogramme et description d'un code météo |
-| `meteo-frise.js`, `frise-calcul.js` | Frise heure par heure (Météo et fiche du point) ; ses calculs : orage, échelles, heures |
+| `meteo-frise.js`, `frise-calcul.js` | Frise heure par heure (Météo et fiche du point) ; ses calculs : orage, échelles, heures. Neige (19 décembre 2026, demande du propriétaire) : flocon et centimètres (`cumulNeige`, `periodesNeige`, testés) en tête de la frise (« 18 cm de neige de 6h à 16h »), au-dessus des barres, sur la tuile du jour (aujourd'hui : heures à venir seulement) et sur chaque heure ; pas de seuil de température, la part de neige vient du modèle (`snowfall`). Écran `meteo-neige` |
 | `soleil.js`, `meteo-soleil.js` | Calcul du soleil (`suncalc`) : lever, coucher, heures dorées, position ; section Soleil et Lune des conditions locales (course, lever, coucher et durée du jour, heures dorées ; phase, lever et coucher de la Lune ; lien vers la rubrique Soleil et Lune) |
 | `carte-vent.js` | Analyse du vent sur la carte (panneau, grille, niveaux, échéances) |
 | `vent-calcul.js`, `vent-cadran.js` | Calcul du vent ; échelle de couleurs et cadran communs |

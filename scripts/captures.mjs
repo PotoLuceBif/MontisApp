@@ -600,6 +600,8 @@ const ECRANS = [
   { nom: 'meteo-frise-lecture', simuler: true, actions: [module('meteo-locale'), (p) => p.waitForTimeout(1500), defiler('.meteo-horaire'), lireFrise(0.3), (p) => p.waitForTimeout(800), defiler('.meteo-horaire')] },
   { nom: 'meteo-frise-lignes', simuler: true, actions: [module('meteo-locale'), (p) => p.waitForTimeout(1500), clic('.frise-bouton-lignes'), clic('.frise-puce-nuages'), clic('.frise-puce-isotherme'), defiler('.meteo-horaire')] },
   { nom: 'meteo-frise-jour', simuler: true, actions: [module('meteo-locale'), (p) => p.waitForTimeout(1500), clic('.meteo-jour:nth-child(3)'), defiler('.meteo-horaire')] },
+  // Neige prévue : flocon et centimètres sur la tuile du jour, la frise et les heures (19 décembre 2026)
+  { nom: 'meteo-neige', simuler: true, actions: [module('meteo-locale'), attendre('.meteo-jour .meteo-neige'), clic('.meteo-jour:nth-child(3)'), (p) => p.waitForTimeout(800), (p) => p.evaluate(() => { document.querySelector('.meteo-jours-liste').scrollLeft = 200; document.querySelector('.meteo-heures').scrollLeft = 500; }), defiler('.meteo-horaire')] },
   { nom: 'meteo-radar', actions: [module('radar'), attendre('.pluie-heure-barre'), defiler('.cartes-meteo-onglets'), (p) => p.waitForTimeout(6000)] },
   { nom: 'meteo-vent', actions: [module('vent')] },
   // Profil heure par heure (lot 3.5) : vent par altitude, thermiques, cumulus (prévisions simulées)
